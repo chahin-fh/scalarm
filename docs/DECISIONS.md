@@ -43,7 +43,9 @@ Versions selected from the current stable releases available during setup:
 | `drift` | 2.35.3 |
 | `drift_flutter` | 0.3.1 |
 | `flutter_riverpod` | 3.4.3 |
+| `permission_handler` | 13.0.2 |
 | `timezone` | 0.11.2 |
+| `uuid` | 4.6.0 |
 | `workmanager` | 0.10.10 |
 | `drift_dev` | 2.35.2 |
 | `build_runner` | 2.17.1 |
