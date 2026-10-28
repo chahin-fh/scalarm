@@ -44,8 +44,23 @@ class AladhanSource implements TimeSource {
       );
     }
 
-    final firstMonth = DateTime.utc(startAtUtc.year, startAtUtc.month);
-    final lastRequestedDay = endAtUtc.subtract(const Duration(microseconds: 1));
+    final adjustments = source.manualAdjustments.values;
+    final minAdjustment = adjustments.isEmpty
+        ? 0
+        : adjustments.reduce((left, right) => left < right ? left : right);
+    final maxAdjustment = adjustments.isEmpty
+        ? 0
+        : adjustments.reduce((left, right) => left > right ? left : right);
+    final calendarStart = startAtUtc.subtract(
+      Duration(days: 1, minutes: maxAdjustment),
+    );
+    final calendarEnd = endAtUtc
+        .subtract(Duration(minutes: minAdjustment))
+        .add(const Duration(days: 1));
+    final firstMonth = DateTime.utc(calendarStart.year, calendarStart.month);
+    final lastRequestedDay = calendarEnd.subtract(
+      const Duration(microseconds: 1),
+    );
     final lastMonth = DateTime.utc(
       lastRequestedDay.year,
       lastRequestedDay.month,

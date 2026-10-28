@@ -25,6 +25,13 @@ class AppRepository implements SyncStatusStore {
           .map(_sourceFromRow)
           .toList();
 
+  Future<Source?> getSource(String sourceId) async {
+    final row = await (_database.select(
+      _database.sourceEntries,
+    )..where((source) => source.id.equals(sourceId))).getSingleOrNull();
+    return row == null ? null : _sourceFromRow(row);
+  }
+
   Future<void> saveSource(Source source) async {
     await _database
         .into(_database.sourceEntries)
@@ -105,6 +112,35 @@ class AppRepository implements SyncStatusStore {
             ..orderBy([(row) => OrderingTerm.asc(row.scheduledAtUtc)]))
           .watch()
           .map((rows) => rows.map(_scheduledAlarmFromRow).toList());
+
+  Future<List<ScheduledAlarm>> getScheduledAlarms() async =>
+      (await _database.select(_database.scheduledAlarmEntries).get())
+          .map(_scheduledAlarmFromRow)
+          .toList();
+
+  Stream<SyncRecord?> watchSyncRecord() =>
+      _database.select(_database.syncMetadataEntries).watch().map((rows) {
+        final row = rows.isEmpty ? null : rows.single;
+        if (row == null) return null;
+        return SyncRecord(
+          lastAttemptAtUtc: DateTime.fromMillisecondsSinceEpoch(
+            row.lastAttemptAtUtc,
+            isUtc: true,
+          ),
+          lastSuccessAtUtc: row.lastSuccessAtUtc == null
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(
+                  row.lastSuccessAtUtc!,
+                  isUtc: true,
+                ),
+          succeeded: row.succeeded,
+          message: row.message,
+          added: row.added,
+          changed: row.changed,
+          removed: row.removed,
+          scheduledCount: row.scheduledCount,
+        );
+      });
 
   @override
   Future<SyncRecord?> read() async {

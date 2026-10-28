@@ -4,12 +4,15 @@
   3.13.7 are installed in the development environment. The Android SDK is
   missing command-line tools and licenses, so native build/device verification
   may require additional setup.
-- **Aladhan request shape:** use `GET /v1/calendar/{year}/{month}` with
+- **Aladhan request shape:** use `GET https://api.aladhan.com/v1/calendar/{year}/{month}` with
   `latitude`, `longitude`, and `method`, or
-  `GET /v1/calendarByCity/{year}/{month}` with `city`, `country`, and `method`.
+  `GET https://api.aladhan.com/v1/calendarByCity/{year}/{month}` with `city`,
+  `country`, and `method`.
   The calendar response contains daily `timings` and `meta.timezone`; a month
   can therefore cover any requested date range without guessing a day-specific
-  endpoint. Calculation method IDs come from Aladhan's published methods list.
+  endpoint. Endpoint/query details are documented at
+  https://aladhan.com/prayer-times-api. Calculation method IDs come from the
+  published https://api.aladhan.com/v1/methods list.
 - **Timezone conversion:** keep event instants in UTC and retain the IANA zone
   returned in `meta.timezone`. Use the Dart `timezone` database to interpret API
   wall-clock prayer times and evaluate rule weekdays across DST.
@@ -22,7 +25,8 @@
   by the alarm plugin.
 - **Source entry:** allow either city + country or latitude + longitude. The
   city is user-entered and is sent only to Aladhan. The API response supplies
-  the IANA timezone for either request form.
+  the IANA timezone for either request form. A newly added source starts with a
+  UTC placeholder until its first successful API response replaces it.
 - **Alarm horizon:** use `[nowUtc, nowUtc + 7 days)` for generated alarm
   instants. Rule weekday matching uses the source-local calendar day of the
   source event, before applying its offset.

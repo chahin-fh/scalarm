@@ -73,6 +73,8 @@ class SyncMetadataEntries extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'timesync'));
 
+  AppDatabase.forTesting(super.e);
+
   @override
   int get schemaVersion => 1;
 }

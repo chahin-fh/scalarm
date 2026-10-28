@@ -17,20 +17,6 @@ class SyncEngine {
 
   Future<SyncRecord> sync(Iterable<DesiredAlarm> desiredAlarms) async {
     final desired = <String, DesiredAlarm>{};
-    for (final alarm in desiredAlarms) {
-      if (desired.containsKey(alarm.id)) {
-        throw ArgumentError('Duplicate desired alarm ID: ${alarm.id}');
-      }
-      if (!alarm.scheduledAtUtc.isUtc) {
-        throw ArgumentError.value(
-          alarm.scheduledAtUtc,
-          'scheduledAtUtc',
-          'Must be a UTC instant.',
-        );
-      }
-      desired[alarm.id] = alarm;
-    }
-
     final attemptedAt = _clock().toUtc();
     var added = 0;
     var changed = 0;
@@ -39,6 +25,20 @@ class SyncEngine {
 
     try {
       lastSuccessAtUtc = (await statusStore.read())?.lastSuccessAtUtc;
+      for (final alarm in desiredAlarms) {
+        if (desired.containsKey(alarm.id)) {
+          throw ArgumentError('Duplicate desired alarm ID: ${alarm.id}');
+        }
+        if (!alarm.scheduledAtUtc.isUtc) {
+          throw ArgumentError.value(
+            alarm.scheduledAtUtc,
+            'scheduledAtUtc',
+            'Must be a UTC instant.',
+          );
+        }
+        desired[alarm.id] = alarm;
+      }
+
       final scheduled = await scheduler.listScheduled();
       final scheduledById = <String, ScheduledAlarm>{};
       for (final alarm in scheduled) {

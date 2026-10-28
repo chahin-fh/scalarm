@@ -1,0 +1,151 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:timesync/core/database/app_database.dart';
+import 'package:timesync/core/database/app_repository.dart';
+import 'package:timesync/features/alarms/domain/alarm_scheduler.dart';
+import 'package:timesync/features/alarms/domain/desired_alarm.dart';
+import 'package:timesync/features/alarms/domain/scheduled_alarm.dart';
+import 'package:timesync/features/alarms/domain/sync_coordinator.dart';
+import 'package:timesync/features/alarms/domain/sync_engine.dart';
+import 'package:timesync/features/rules/domain/rule.dart';
+import 'package:timesync/features/rules/domain/rules_engine.dart';
+import 'package:timesync/features/sources/domain/source.dart';
+import 'package:timesync/features/sources/domain/time_event.dart';
+import 'package:timesync/features/sources/domain/time_source.dart';
+
+void main() {
+  final now = DateTime.utc(2026, 3, 28, 12);
+  late AppDatabase database;
+  late AppRepository repository;
+  late _FakeTimeSource timeSource;
+  late _FakeScheduler scheduler;
+  late SyncCoordinator coordinator;
+
+  setUp(() async {
+    database = AppDatabase.forTesting(NativeDatabase.memory());
+    repository = AppRepository(database);
+    timeSource = _FakeTimeSource([
+      TimeEvent(
+        id: 'event',
+        title: 'Fajr',
+        sourceId: 'source',
+        startAtUtc: DateTime.utc(2026, 3, 30, 5),
+        sourceTimeZone: 'Europe/London',
+      ),
+    ]);
+    scheduler = _FakeScheduler();
+    await repository.saveSource(
+      Source(
+        id: 'source',
+        name: 'London',
+        type: SourceType.aladhan,
+        timeZone: 'UTC',
+      ),
+    );
+    await repository.saveRule(
+      Rule(
+        id: 'rule',
+        sourceId: 'source',
+        titleFilter: 'Fajr',
+        daysOfWeek: const {},
+        nextNEvents: 1,
+        offsetMinutes: 10,
+        label: 'Wake up',
+      ),
+    );
+    coordinator = SyncCoordinator(
+      repository: repository,
+      timeSource: timeSource,
+      rulesEngine: const RulesEngine(),
+      syncEngine: SyncEngine(
+        scheduler: scheduler,
+        statusStore: repository,
+        clock: () => now,
+      ),
+      clock: () => now,
+    );
+  });
+
+  tearDown(() => database.close());
+
+  test(
+    'fetches the needed source range and persists timezone from events',
+    () async {
+      final result = await coordinator.syncNow();
+
+      expect(timeSource.startAtUtc, now.subtract(const Duration(minutes: 10)));
+      expect(
+        timeSource.endAtUtc,
+        now.add(const Duration(days: 7, minutes: -10)),
+      );
+      expect((await repository.getSource('source'))!.timeZone, 'Europe/London');
+      expect(result.added, 1);
+      expect(
+        scheduler.scheduled['rule:event']!.scheduledAtUtc,
+        DateTime.utc(2026, 3, 30, 5, 10),
+      );
+    },
+  );
+
+  test(
+    'persists source-fetch failures as sync warnings and rethrows',
+    () async {
+      timeSource.failure = StateError('offline');
+
+      await expectLater(coordinator.syncNow(), throwsStateError);
+
+      final status = await repository.read();
+      expect(status!.succeeded, isFalse);
+      expect(status.message, contains('offline'));
+      expect(status.hasWarningAt(now), isTrue);
+    },
+  );
+}
+
+class _FakeTimeSource implements TimeSource {
+  _FakeTimeSource(this.events);
+
+  final List<TimeEvent> events;
+  DateTime? startAtUtc;
+  DateTime? endAtUtc;
+  Object? failure;
+
+  @override
+  Future<List<TimeEvent>> getEvents({
+    required Source source,
+    required DateTime startAtUtc,
+    required DateTime endAtUtc,
+  }) async {
+    this.startAtUtc = startAtUtc;
+    this.endAtUtc = endAtUtc;
+    if (failure case final error?) throw error;
+    return events;
+  }
+}
+
+class _FakeScheduler implements AlarmScheduler {
+  final scheduled = <String, ScheduledAlarm>{};
+
+  @override
+  Future<void> schedule(DesiredAlarm alarm) async {
+    scheduled[alarm.id] = ScheduledAlarm(
+      id: alarm.id,
+      eventId: alarm.eventId,
+      ruleId: alarm.ruleId,
+      scheduledAtUtc: alarm.scheduledAtUtc,
+      sourceTimeZone: alarm.sourceTimeZone,
+      label: alarm.label,
+      sound: alarm.sound,
+    );
+  }
+
+  @override
+  Future<void> cancel(String alarmId) async {
+    scheduled.remove(alarmId);
+  }
+
+  @override
+  Future<List<ScheduledAlarm>> listScheduled() async =>
+      scheduled.values.toList();
+}

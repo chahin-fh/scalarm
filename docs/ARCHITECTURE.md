@@ -14,6 +14,9 @@
 - The sync engine compares stable alarm IDs, trigger instants, labels, and sound
   against the scheduler's list. It schedules only new/changed alarms and cancels
   only alarms no longer desired. It records each sync outcome.
+- `SyncCoordinator` loads stored sources/rules, fetches only the range needed
+  for the configured offsets, refreshes the source timezone from API metadata,
+  and records source-fetch failures as sync warnings.
 - Drift stores source configuration, rules, scheduled-alarm metadata, and the
   last sync result. `AlarmScheduler` isolates platform APIs from the domain.
 

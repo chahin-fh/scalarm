@@ -1,0 +1,111 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:timesync/core/database/app_database.dart';
+import 'package:timesync/core/database/app_repository.dart';
+import 'package:timesync/features/alarms/domain/scheduled_alarm.dart';
+import 'package:timesync/features/alarms/domain/sync_record.dart';
+import 'package:timesync/features/rules/domain/rule.dart';
+import 'package:timesync/features/sources/domain/source.dart';
+
+void main() {
+  late AppDatabase database;
+  late AppRepository repository;
+
+  setUp(() {
+    database = AppDatabase.forTesting(NativeDatabase.memory());
+    repository = AppRepository(database);
+  });
+
+  tearDown(() => database.close());
+
+  test('persists source and rule configuration', () async {
+    final source = Source(
+      id: 'source',
+      name: 'London',
+      type: SourceType.aladhan,
+      timeZone: 'Europe/London',
+      city: 'London',
+      country: 'United Kingdom',
+      calculationMethod: 3,
+      manualAdjustments: const {'Fajr': 5},
+    );
+    final rule = Rule(
+      id: 'rule',
+      sourceId: source.id,
+      titleFilter: 'Fajr',
+      daysOfWeek: const {DateTime.monday, DateTime.friday},
+      nextNEvents: 4,
+      offsetMinutes: -10,
+      label: 'Wake up',
+    );
+
+    await repository.saveSource(source);
+    await repository.saveRule(rule);
+
+    final restoredSource = await repository.getSource(source.id);
+    final restoredRule = (await repository.getRules()).single;
+    expect(restoredSource!.timeZone, 'Europe/London');
+    expect(restoredSource.manualAdjustments, {'Fajr': 5});
+    expect(restoredRule.daysOfWeek, {DateTime.monday, DateTime.friday});
+    expect(restoredRule.offsetMinutes, -10);
+  });
+
+  test('stores UTC scheduled instants and persists sync result', () async {
+    final scheduledAt = DateTime.utc(2026, 3, 29, 1, 30);
+    final alarm = ScheduledAlarm(
+      id: 'rule:event',
+      eventId: 'event',
+      ruleId: 'rule',
+      scheduledAtUtc: scheduledAt,
+      sourceTimeZone: 'Europe/London',
+      label: 'Fajr',
+      sound: 'default',
+    );
+    final record = SyncRecord(
+      lastAttemptAtUtc: DateTime.utc(2026, 3, 28, 12),
+      lastSuccessAtUtc: DateTime.utc(2026, 3, 28, 12),
+      succeeded: true,
+      message: 'Sync completed.',
+      added: 1,
+      changed: 0,
+      removed: 0,
+      scheduledCount: 1,
+    );
+
+    await repository.save(record, scheduledAlarms: [alarm]);
+
+    final restored = (await repository.getScheduledAlarms()).single;
+    final restoredRecord = await repository.read();
+    expect(restored.scheduledAtUtc, scheduledAt);
+    expect(restored.scheduledAtUtc.isUtc, isTrue);
+    expect(restored.sourceTimeZone, 'Europe/London');
+    expect(restoredRecord!.lastSuccessAtUtc, record.lastSuccessAtUtc);
+    expect(restoredRecord.added, 1);
+  });
+
+  test('removing a source also removes its rules', () async {
+    await repository.saveSource(
+      Source(
+        id: 'source',
+        name: 'London',
+        type: SourceType.aladhan,
+        timeZone: 'Europe/London',
+      ),
+    );
+    await repository.saveRule(
+      Rule(
+        id: 'rule',
+        sourceId: 'source',
+        daysOfWeek: const {},
+        offsetMinutes: 0,
+        label: '',
+      ),
+    );
+
+    await repository.deleteSource('source');
+
+    expect(await repository.getSources(), isEmpty);
+    expect(await repository.getRules(), isEmpty);
+  });
+}

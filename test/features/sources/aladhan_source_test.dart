@@ -33,6 +33,7 @@ void main() {
       );
 
       expect(adapter.request!.path, '/calendar/2026/10');
+      expect(adapter.paths, contains('/calendar/2026/9'));
       expect(adapter.request!.queryParameters['method'], 3);
       expect(adapter.request!.queryParameters['latitude'], 51.5072);
       expect(events.map((event) => event.title).toSet(), {
@@ -47,6 +48,36 @@ void main() {
         events.every((event) => event.sourceTimeZone == 'Europe/London'),
         isTrue,
       );
+    },
+  );
+
+  test(
+    'fetches the prior month for an adjustment crossing its boundary',
+    () async {
+      final adapter = _FixtureAdapter();
+      final source = AladhanSource(
+        dio: Dio(BaseOptions(baseUrl: 'https://api.aladhan.com/v1'))
+          ..httpClientAdapter = adapter,
+      );
+
+      final events = await source.getEvents(
+        source: Source(
+          id: 'london',
+          name: 'London',
+          type: SourceType.aladhan,
+          timeZone: 'UTC',
+          latitude: 51.5072,
+          longitude: -0.1276,
+          manualAdjustments: const {'Fajr': 1440},
+        ),
+        startAtUtc: DateTime.utc(2026, 10, 1, 4),
+        endAtUtc: DateTime.utc(2026, 10, 1, 4, 30),
+      );
+
+      expect(adapter.paths, contains('/calendar/2026/9'));
+      expect(events, hasLength(1));
+      expect(events.single.id, 'london:2026-09-30:Fajr');
+      expect(events.single.startAtUtc, DateTime.utc(2026, 10, 1, 4, 9));
     },
   );
 
@@ -81,6 +112,7 @@ void main() {
 
 class _FixtureAdapter implements HttpClientAdapter {
   RequestOptions? request;
+  final paths = <String>[];
 
   @override
   Future<ResponseBody> fetch(
@@ -89,6 +121,8 @@ class _FixtureAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     request = options;
+    paths.add(options.path);
+    final date = options.path.endsWith('/9') ? '30-09-2026' : '01-10-2026';
     return ResponseBody.fromString(
       '''
       {
@@ -96,7 +130,7 @@ class _FixtureAdapter implements HttpClientAdapter {
         "status": "OK",
         "data": [
           {
-            "date": {"gregorian": {"date": "01-10-2026"}},
+            "date": {"gregorian": {"date": "$date"}},
             "meta": {"timezone": "Europe/London"},
             "timings": {
               "Fajr": "05:09 (BST)",

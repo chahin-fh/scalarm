@@ -69,6 +69,7 @@ class RulesEngine {
             eventId: event.id,
             ruleId: rule.id,
             scheduledAtUtc: scheduledAt,
+            sourceTimeZone: event.sourceTimeZone,
             label: rule.label.isEmpty ? event.title : rule.label,
             sound: rule.sound,
           ),

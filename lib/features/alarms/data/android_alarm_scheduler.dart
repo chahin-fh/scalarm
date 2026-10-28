@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:alarm/alarm.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../domain/alarm_scheduler.dart';
 import '../domain/desired_alarm.dart';
@@ -12,6 +13,19 @@ class AndroidAlarmScheduler implements AlarmScheduler {
 
   @override
   Future<void> schedule(DesiredAlarm alarm) async {
+    final notificationPermission = await Permission.notification.status;
+    if (!notificationPermission.isGranted) {
+      throw StateError(
+        'Notification permission is required to schedule alarms.',
+      );
+    }
+    final exactAlarmPermission = await Permission.scheduleExactAlarm.status;
+    if (!exactAlarmPermission.isGranted) {
+      throw StateError(
+        'Exact-alarm permission is required to schedule alarms.',
+      );
+    }
+
     final numericId = _numericId(alarm.id);
     final existing = await Alarm.getAlarms();
     for (final settings in existing.where((item) => item.id == numericId)) {
@@ -42,6 +56,7 @@ class AndroidAlarmScheduler implements AlarmScheduler {
         ),
         volumeSettings: const VolumeSettings.fixed(),
         payload: '$_payloadPrefix$payload',
+        warningNotificationOnKill: false,
         allowSameSecondScheduling: true,
         androidFullScreenIntent: true,
         androidAlarmClock: true,
