@@ -21,16 +21,16 @@
   and not an exact daily timer. Exact alarm execution is independently handled
   by the alarm plugin.
 - **Source entry:** allow either city + country or latitude + longitude. The
-  city is user-entered and is sent only to Aladhan; coordinates require a
-  manually entered IANA timezone when the API cannot supply it.
+  city is user-entered and is sent only to Aladhan. The API response supplies
+  the IANA timezone for either request form.
 - **Alarm horizon:** use `[nowUtc, nowUtc + 7 days)` for generated alarm
   instants. Rule weekday matching uses the source-local calendar day of the
   source event, before applying its offset.
 - **Alarm identity:** derive stable IDs from source event and rule IDs; edits
   therefore update an existing scheduled alarm instead of duplicating it.
-- **Sound default:** use a bundled app-owned sound as the default. Rules retain
-  a sound identifier so future sound choices can be added without changing the
-  sync contract.
+- **Sound default:** use the device's default alarm sound. Rules retain a sound
+  identifier so future bundled sound choices can be added without changing
+  the sync contract.
 
 ## Package versions checked on pub.dev (2026-10-28)
 
