@@ -1,0 +1,117 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/data/latest.dart' as timezone_data;
+
+import 'package:timesync/features/rules/domain/rule.dart';
+import 'package:timesync/features/rules/domain/rules_engine.dart';
+import 'package:timesync/features/sources/domain/time_event.dart';
+
+void main() {
+  setUpAll(timezone_data.initializeTimeZones);
+
+  const engine = RulesEngine();
+  final now = DateTime.utc(2026, 3, 28);
+
+  TimeEvent event(
+    String id,
+    DateTime startAtUtc, {
+    String title = 'Fajr',
+    String sourceId = 'source',
+    String timeZone = 'Europe/London',
+  }) => TimeEvent(
+    id: id,
+    title: title,
+    sourceId: sourceId,
+    startAtUtc: startAtUtc,
+    sourceTimeZone: timeZone,
+  );
+
+  Rule rule({
+    String id = 'rule',
+    String sourceId = 'source',
+    String? titleFilter,
+    Set<int> days = const {},
+    int? nextN,
+    int offset = 0,
+    String label = 'Prayer',
+    bool enabled = true,
+  }) => Rule(
+    id: id,
+    sourceId: sourceId,
+    titleFilter: titleFilter,
+    daysOfWeek: days,
+    nextNEvents: nextN,
+    offsetMinutes: offset,
+    label: label,
+    enabled: enabled,
+  );
+
+  test('matches weekdays in the source timezone across the DST change', () {
+    final events = [
+      event('saturday', DateTime.utc(2026, 3, 28, 23, 30)),
+      event('sunday', DateTime.utc(2026, 3, 29, 1, 30)),
+    ];
+
+    final alarms = engine.generate(
+      events: events,
+      rules: [
+        rule(days: {DateTime.sunday}),
+      ],
+      nowUtc: now,
+    );
+
+    expect(alarms.map((alarm) => alarm.eventId), ['sunday']);
+    expect(alarms.single.scheduledAtUtc, DateTime.utc(2026, 3, 29, 1, 30));
+  });
+
+  test('offsets are applied as instants and can cross midnight', () {
+    final alarms = engine.generate(
+      events: [event('fajr', DateTime.utc(2026, 3, 29, 0, 10))],
+      rules: [rule(offset: -30)],
+      nowUtc: now,
+    );
+
+    expect(alarms.single.scheduledAtUtc, DateTime.utc(2026, 3, 28, 23, 40));
+  });
+
+  test(
+    'excludes alarms moved before now and includes the end-exclusive window',
+    () {
+      final alarms = engine.generate(
+        events: [
+          event('past', DateTime.utc(2026, 3, 28, 0, 10)),
+          event('edge', DateTime.utc(2026, 4, 4, 0, 30)),
+        ],
+        rules: [rule(offset: -30)],
+        nowUtc: now,
+      );
+
+      expect(alarms, isEmpty);
+    },
+  );
+
+  test('filters title, weekdays, and next N after ordering events', () {
+    final alarms = engine.generate(
+      events: [
+        event('later', DateTime.utc(2026, 3, 30, 5), title: 'Fajr'),
+        event('other', DateTime.utc(2026, 3, 29, 4), title: 'Sunrise'),
+        event('first', DateTime.utc(2026, 3, 29, 5), title: 'Fajr'),
+      ],
+      rules: [
+        rule(titleFilter: 'faj', days: {DateTime.sunday}, nextN: 1),
+      ],
+      nowUtc: now,
+    );
+
+    expect(alarms.map((alarm) => alarm.eventId), ['first']);
+  });
+
+  test('ignores events from other sources and disabled rules', () {
+    final alarms = engine.generate(
+      events: [event('other', DateTime.utc(2026, 3, 29), sourceId: 'other')],
+      rules: [rule(id: 'disabled', sourceId: 'other', enabled: false)],
+      nowUtc: now,
+    );
+
+    expect(alarms, isEmpty);
+  });
+}
