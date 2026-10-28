@@ -1,0 +1,42 @@
+# Architecture
+
+## Data flow
+
+`TimeSource -> TimeEvent[] -> RulesEngine -> DesiredAlarm[] -> SyncEngine -> AlarmScheduler`
+
+- A source owns its configuration and time zone. The source interface returns
+  events with UTC instants and an IANA time-zone identifier.
+- Rules select source events by title, weekday, and an optional next-N limit;
+  they apply a signed minute offset and produce desired alarms.
+- The rules engine is pure Dart. Event weekdays are evaluated in the event's
+  source time zone; offsets are applied to the UTC instant, so midnight and DST
+  transitions do not depend on the phone's configured time zone.
+- The sync engine compares stable alarm IDs, trigger instants, labels, and sound
+  against the scheduler's list. It schedules only new/changed alarms and cancels
+  only alarms no longer desired. It records each sync outcome.
+- Drift stores source configuration, rules, scheduled-alarm metadata, and the
+  last sync result. `AlarmScheduler` isolates platform APIs from the domain.
+
+## Folders
+
+`lib/` is feature-first:
+
+- `core/`: shared persistence, background work, and app wiring.
+- `features/sources/`: source models, source interface, Aladhan implementation,
+  and source screens.
+- `features/rules/`: rule model, pure rule engine, and preview/editor screen.
+- `features/alarms/`: scheduler adapters, sync engine, and alarm/status screen.
+
+## Sync lifecycle
+
+The app syncs on demand, after source/rule changes, and through an Android
+WorkManager periodic task (nominally daily; Android controls actual execution
+time). The sync engine maintains a rolling seven-day window. An error result or
+a last successful sync older than 24 hours is presented as a warning.
+
+## Platform boundary
+
+Android scheduling uses the `alarm` plugin, with reboot rescheduling, exact
+alarm and notification permissions, and a foreground playback service. iOS has
+an `IosAlarmScheduler` implementation that throws `UnsupportedError` until
+AlarmKit support is implemented.

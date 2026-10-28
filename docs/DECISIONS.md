@@ -1,0 +1,52 @@
+# Decisions
+
+- **Flutter target:** Android-first for this MVP. Flutter stable 3.47.8 and Dart
+  3.13.7 are installed in the development environment. The Android SDK is
+  missing command-line tools and licenses, so native build/device verification
+  may require additional setup.
+- **Aladhan request shape:** use `GET /v1/calendar/{year}/{month}` with
+  `latitude`, `longitude`, and `method`, or
+  `GET /v1/calendarByCity/{year}/{month}` with `city`, `country`, and `method`.
+  The calendar response contains daily `timings` and `meta.timezone`; a month
+  can therefore cover any requested date range without guessing a day-specific
+  endpoint. Calculation method IDs come from Aladhan's published methods list.
+- **Timezone conversion:** keep event instants in UTC and retain the IANA zone
+  returned in `meta.timezone`. Use the Dart `timezone` database to interpret API
+  wall-clock prayer times and evaluate rule weekdays across DST.
+- **Alarm adapter:** use the maintained `alarm` Flutter plugin rather than
+  writing an AlarmManager channel. It provides exact native scheduling,
+  notifications, audio playback, and reboot recovery. Android remains the only
+  supported platform for actual scheduling in this release.
+- **Background sync:** use WorkManager periodic scheduling, which is best effort
+  and not an exact daily timer. Exact alarm execution is independently handled
+  by the alarm plugin.
+- **Source entry:** allow either city + country or latitude + longitude. The
+  city is user-entered and is sent only to Aladhan; coordinates require a
+  manually entered IANA timezone when the API cannot supply it.
+- **Alarm horizon:** use `[nowUtc, nowUtc + 7 days)` for generated alarm
+  instants. Rule weekday matching uses the source-local calendar day of the
+  source event, before applying its offset.
+- **Alarm identity:** derive stable IDs from source event and rule IDs; edits
+  therefore update an existing scheduled alarm instead of duplicating it.
+- **Sound default:** use a bundled app-owned sound as the default. Rules retain
+  a sound identifier so future sound choices can be added without changing the
+  sync contract.
+
+## Package versions checked on pub.dev (2026-10-28)
+
+Versions selected from the current stable releases available during setup:
+
+| Package | Version |
+|---|---:|
+| `alarm` | 5.15.0 |
+| `dio` | 5.11.1 |
+| `drift` | 2.35.3 |
+| `drift_flutter` | 0.3.1 |
+| `flutter_riverpod` | 3.4.3 |
+| `timezone` | 0.11.2 |
+| `workmanager` | 0.10.10 |
+| `drift_dev` | 2.35.2 |
+| `build_runner` | 2.17.1 |
+
+These releases support the installed Dart/Flutter SDK. The lockfile records the
+resolved transitive dependency versions.
