@@ -4,6 +4,7 @@ class DesiredAlarm {
     required this.eventId,
     required this.ruleId,
     required this.scheduledAtUtc,
+    required this.sourceTimeZone,
     required this.label,
     required this.sound,
   });
@@ -12,6 +13,7 @@ class DesiredAlarm {
   final String eventId;
   final String ruleId;
   final DateTime scheduledAtUtc;
+  final String sourceTimeZone;
   final String label;
   final String sound;
 
@@ -20,6 +22,7 @@ class DesiredAlarm {
       eventId == other.eventId &&
       ruleId == other.ruleId &&
       scheduledAtUtc.isAtSameMomentAs(other.scheduledAtUtc) &&
+      sourceTimeZone == other.sourceTimeZone &&
       label == other.label &&
       sound == other.sound;
 }

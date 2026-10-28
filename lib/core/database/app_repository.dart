@@ -1,0 +1,226 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import '../../features/alarms/domain/scheduled_alarm.dart';
+import '../../features/alarms/domain/sync_record.dart';
+import '../../features/alarms/domain/sync_status_store.dart';
+import '../../features/rules/domain/rule.dart' as domain;
+import '../../features/sources/domain/source.dart';
+import '../database/app_database.dart';
+
+class AppRepository implements SyncStatusStore {
+  AppRepository(this._database);
+
+  final AppDatabase _database;
+
+  Stream<List<Source>> watchSources() =>
+      (_database.select(_database.sourceEntries)
+            ..orderBy([(row) => OrderingTerm.asc(row.name)]))
+          .watch()
+          .map((rows) => rows.map(_sourceFromRow).toList());
+
+  Future<List<Source>> getSources() async =>
+      (await _database.select(_database.sourceEntries).get())
+          .map(_sourceFromRow)
+          .toList();
+
+  Future<void> saveSource(Source source) async {
+    await _database
+        .into(_database.sourceEntries)
+        .insertOnConflictUpdate(
+          SourceEntriesCompanion.insert(
+            id: source.id,
+            name: source.name,
+            type: source.type.name,
+            timeZone: source.timeZone,
+            city: Value(source.city),
+            country: Value(source.country),
+            latitude: Value(source.latitude),
+            longitude: Value(source.longitude),
+            calculationMethod: source.calculationMethod,
+            manualAdjustmentsJson: jsonEncode(source.manualAdjustments),
+          ),
+        );
+  }
+
+  Future<void> updateSourceTimeZone(String sourceId, String timeZone) async {
+    await (_database.update(_database.sourceEntries)
+          ..where((row) => row.id.equals(sourceId)))
+        .write(SourceEntriesCompanion(timeZone: Value(timeZone)));
+  }
+
+  Future<void> deleteSource(String sourceId) async {
+    await _database.transaction(() async {
+      await (_database.delete(
+        _database.ruleEntries,
+      )..where((row) => row.sourceId.equals(sourceId))).go();
+      await (_database.delete(
+        _database.sourceEntries,
+      )..where((row) => row.id.equals(sourceId))).go();
+    });
+  }
+
+  Stream<List<domain.Rule>> watchRules(String sourceId) =>
+      (_database.select(_database.ruleEntries)
+            ..where((row) => row.sourceId.equals(sourceId))
+            ..orderBy([(row) => OrderingTerm.asc(row.id)]))
+          .watch()
+          .map((rows) => rows.map(_ruleFromRow).toList());
+
+  Future<List<domain.Rule>> getRules({String? sourceId}) async {
+    final query = _database.select(_database.ruleEntries);
+    if (sourceId != null) {
+      query.where((row) => row.sourceId.equals(sourceId));
+    }
+    return (await query.get()).map(_ruleFromRow).toList();
+  }
+
+  Future<void> saveRule(domain.Rule rule) async {
+    await _database
+        .into(_database.ruleEntries)
+        .insertOnConflictUpdate(
+          RuleEntriesCompanion.insert(
+            id: rule.id,
+            sourceId: rule.sourceId,
+            titleFilter: Value(rule.titleFilter),
+            daysOfWeekJson: jsonEncode(rule.daysOfWeek.toList()..sort()),
+            nextNEvents: Value(rule.nextNEvents),
+            offsetMinutes: rule.offsetMinutes,
+            label: rule.label,
+            sound: rule.sound,
+            enabled: rule.enabled,
+          ),
+        );
+  }
+
+  Future<void> deleteRule(String ruleId) async {
+    await (_database.delete(
+      _database.ruleEntries,
+    )..where((row) => row.id.equals(ruleId))).go();
+  }
+
+  Stream<List<ScheduledAlarm>> watchScheduledAlarms() =>
+      (_database.select(_database.scheduledAlarmEntries)
+            ..orderBy([(row) => OrderingTerm.asc(row.scheduledAtUtc)]))
+          .watch()
+          .map((rows) => rows.map(_scheduledAlarmFromRow).toList());
+
+  @override
+  Future<SyncRecord?> read() async {
+    final row = await _database
+        .select(_database.syncMetadataEntries)
+        .getSingleOrNull();
+    if (row == null) return null;
+    return SyncRecord(
+      lastAttemptAtUtc: DateTime.fromMillisecondsSinceEpoch(
+        row.lastAttemptAtUtc,
+        isUtc: true,
+      ),
+      lastSuccessAtUtc: row.lastSuccessAtUtc == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(
+              row.lastSuccessAtUtc!,
+              isUtc: true,
+            ),
+      succeeded: row.succeeded,
+      message: row.message,
+      added: row.added,
+      changed: row.changed,
+      removed: row.removed,
+      scheduledCount: row.scheduledCount,
+    );
+  }
+
+  @override
+  Future<void> save(
+    SyncRecord record, {
+    List<ScheduledAlarm>? scheduledAlarms,
+  }) async {
+    await _database.transaction(() async {
+      await _database
+          .into(_database.syncMetadataEntries)
+          .insertOnConflictUpdate(
+            SyncMetadataEntriesCompanion.insert(
+              id: const Value(1),
+              lastAttemptAtUtc: record.lastAttemptAtUtc.millisecondsSinceEpoch,
+              lastSuccessAtUtc: Value(
+                record.lastSuccessAtUtc?.millisecondsSinceEpoch,
+              ),
+              succeeded: record.succeeded,
+              message: record.message,
+              added: record.added,
+              changed: record.changed,
+              removed: record.removed,
+              scheduledCount: record.scheduledCount,
+            ),
+          );
+      if (scheduledAlarms != null) {
+        await _database.delete(_database.scheduledAlarmEntries).go();
+        if (scheduledAlarms.isNotEmpty) {
+          await _database.batch((batch) {
+            batch.insertAll(
+              _database.scheduledAlarmEntries,
+              scheduledAlarms
+                  .map(_scheduledAlarmCompanion)
+                  .toList(growable: false),
+            );
+          });
+        }
+      }
+    });
+  }
+
+  Source _sourceFromRow(SourceEntry row) => Source(
+    id: row.id,
+    name: row.name,
+    type: SourceType.values.byName(row.type),
+    timeZone: row.timeZone,
+    city: row.city,
+    country: row.country,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    calculationMethod: row.calculationMethod,
+    manualAdjustments: (jsonDecode(row.manualAdjustmentsJson) as Map).map(
+      (key, value) => MapEntry(key as String, value as int),
+    ),
+  );
+
+  domain.Rule _ruleFromRow(RuleEntry row) => domain.Rule(
+    id: row.id,
+    sourceId: row.sourceId,
+    titleFilter: row.titleFilter,
+    daysOfWeek: (jsonDecode(row.daysOfWeekJson) as List).cast<int>().toSet(),
+    nextNEvents: row.nextNEvents,
+    offsetMinutes: row.offsetMinutes,
+    label: row.label,
+    sound: row.sound,
+    enabled: row.enabled,
+  );
+
+  ScheduledAlarm _scheduledAlarmFromRow(ScheduledAlarmEntry row) =>
+      ScheduledAlarm(
+        id: row.id,
+        eventId: row.eventId,
+        ruleId: row.ruleId,
+        scheduledAtUtc: DateTime.fromMillisecondsSinceEpoch(
+          row.scheduledAtUtc,
+          isUtc: true,
+        ),
+        sourceTimeZone: row.sourceTimeZone,
+        label: row.label,
+        sound: row.sound,
+      );
+
+  ScheduledAlarmEntriesCompanion _scheduledAlarmCompanion(
+    ScheduledAlarm alarm,
+  ) => ScheduledAlarmEntriesCompanion.insert(
+    id: alarm.id,
+    eventId: alarm.eventId,
+    ruleId: alarm.ruleId,
+    scheduledAtUtc: alarm.scheduledAtUtc.millisecondsSinceEpoch,
+    sourceTimeZone: alarm.sourceTimeZone,
+    label: alarm.label,
+    sound: alarm.sound,
+  );
+}
