@@ -57,23 +57,31 @@ class RulesEngine {
           : candidates.take(rule.nextNEvents!);
 
       for (final event in limited) {
-        final scheduledAt = event.startAtUtc.add(
-          Duration(minutes: rule.offsetMinutes),
-        );
-        if (scheduledAt.isBefore(nowUtc) || !scheduledAt.isBefore(windowEnd)) {
-          continue;
+        for (var index = 0; index < rule.reminderCount; index++) {
+          final scheduledAt = event.startAtUtc.add(
+            Duration(
+              minutes:
+                  rule.offsetMinutes + index * rule.reminderIntervalMinutes,
+            ),
+          );
+          if (scheduledAt.isBefore(nowUtc) ||
+              !scheduledAt.isBefore(windowEnd)) {
+            continue;
+          }
+          result.add(
+            DesiredAlarm(
+              id: rule.reminderCount == 1
+                  ? '${rule.id}:${event.id}'
+                  : '${rule.id}:${event.id}:$index',
+              eventId: event.id,
+              ruleId: rule.id,
+              scheduledAtUtc: scheduledAt,
+              sourceTimeZone: event.sourceTimeZone,
+              label: rule.label.isEmpty ? event.title : rule.label,
+              sound: rule.sound,
+            ),
+          );
         }
-        result.add(
-          DesiredAlarm(
-            id: '${rule.id}:${event.id}',
-            eventId: event.id,
-            ruleId: rule.id,
-            scheduledAtUtc: scheduledAt,
-            sourceTimeZone: event.sourceTimeZone,
-            label: rule.label.isEmpty ? event.title : rule.label,
-            sound: rule.sound,
-          ),
-        );
       }
     }
 

@@ -78,15 +78,21 @@ class _SourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final location = source.latitude == null
-        ? '${source.city}, ${source.country}'
-        : '${source.latitude}, ${source.longitude}';
+    final location = switch (source.type) {
+      SourceType.sharedText => 'Imported text',
+      _ =>
+        source.latitude == null
+            ? '${source.city}, ${source.country}'
+            : '${source.latitude}, ${source.longitude}',
+    };
     return Card(
       child: ListTile(
         leading: const CircleAvatar(child: Icon(Icons.public)),
         title: Text(source.name),
         subtitle: Text(
-          '$location\n${source.timeZone} · method ${source.calculationMethod}',
+          source.type == SourceType.aladhan
+              ? '$location\n${source.timeZone} · method ${source.calculationMethod}'
+              : '$location\n${source.timeZone}',
         ),
         isThreeLine: true,
       ),

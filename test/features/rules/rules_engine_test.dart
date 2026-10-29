@@ -32,6 +32,8 @@ void main() {
     Set<int> days = const {},
     int? nextN,
     int offset = 0,
+    int reminderCount = 1,
+    int reminderIntervalMinutes = 0,
     String label = 'Prayer',
     bool enabled = true,
   }) => Rule(
@@ -41,6 +43,8 @@ void main() {
     daysOfWeek: days,
     nextNEvents: nextN,
     offsetMinutes: offset,
+    reminderCount: reminderCount,
+    reminderIntervalMinutes: reminderIntervalMinutes,
     label: label,
     enabled: enabled,
   );
@@ -71,6 +75,25 @@ void main() {
     );
 
     expect(alarms.single.scheduledAtUtc, DateTime.utc(2026, 3, 28, 23, 40));
+  });
+
+  test('creates multiple reminders with stable IDs and configured spacing', () {
+    final alarms = engine.generate(
+      events: [event('meeting', DateTime.utc(2026, 3, 29, 14, 30))],
+      rules: [rule(offset: 5, reminderCount: 3, reminderIntervalMinutes: 1)],
+      nowUtc: now,
+    );
+
+    expect(alarms.map((alarm) => alarm.id), [
+      'rule:meeting:0',
+      'rule:meeting:1',
+      'rule:meeting:2',
+    ]);
+    expect(alarms.map((alarm) => alarm.scheduledAtUtc), [
+      DateTime.utc(2026, 3, 29, 14, 35),
+      DateTime.utc(2026, 3, 29, 14, 36),
+      DateTime.utc(2026, 3, 29, 14, 37),
+    ]);
   });
 
   test(

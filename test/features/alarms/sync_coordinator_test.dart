@@ -10,6 +10,8 @@ import 'package:timesync/features/alarms/domain/sync_coordinator.dart';
 import 'package:timesync/features/alarms/domain/sync_engine.dart';
 import 'package:timesync/features/rules/domain/rule.dart';
 import 'package:timesync/features/rules/domain/rules_engine.dart';
+import 'package:timesync/features/sources/data/aladhan_source.dart';
+import 'package:timesync/features/sources/data/app_time_source.dart';
 import 'package:timesync/features/sources/domain/source.dart';
 import 'package:timesync/features/sources/domain/time_event.dart';
 import 'package:timesync/features/sources/domain/time_source.dart';
@@ -99,6 +101,64 @@ void main() {
       expect(status!.succeeded, isFalse);
       expect(status.message, contains('offline'));
       expect(status.hasWarningAt(now), isTrue);
+    },
+  );
+
+  test(
+    'schedules locally imported events through the normal sync engine',
+    () async {
+      await repository.deleteSource('source');
+      final source = Source(
+        id: 'shared',
+        name: 'Shared: meeting',
+        type: SourceType.sharedText,
+        timeZone: 'Europe/London',
+      );
+      await repository.saveSharedImport(
+        source: source,
+        events: [
+          TimeEvent(
+            id: 'shared:event',
+            title: 'meeting',
+            sourceId: source.id,
+            startAtUtc: DateTime.utc(2026, 3, 29, 14, 30),
+            sourceTimeZone: source.timeZone,
+          ),
+        ],
+        rule: Rule(
+          id: 'shared-rule',
+          sourceId: source.id,
+          titleFilter: 'meeting',
+          daysOfWeek: const {},
+          offsetMinutes: 5,
+          reminderCount: 3,
+          reminderIntervalMinutes: 1,
+          label: 'Meeting',
+        ),
+      );
+      final sharedCoordinator = SyncCoordinator(
+        repository: repository,
+        timeSource: AppTimeSource(
+          aladhan: AladhanSource(),
+          repository: repository,
+        ),
+        rulesEngine: const RulesEngine(),
+        syncEngine: SyncEngine(
+          scheduler: scheduler,
+          statusStore: repository,
+          clock: () => now,
+        ),
+        clock: () => now,
+      );
+
+      final result = await sharedCoordinator.syncNow();
+
+      expect(result.added, 3);
+      expect(scheduler.scheduled.keys.toSet(), {
+        'shared-rule:shared:event:0',
+        'shared-rule:shared:event:1',
+        'shared-rule:shared:event:2',
+      });
     },
   );
 }

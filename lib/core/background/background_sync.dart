@@ -9,6 +9,7 @@ import '../../features/alarms/data/android_alarm_scheduler.dart';
 import '../../features/alarms/domain/sync_coordinator.dart';
 import '../../features/alarms/domain/sync_engine.dart';
 import '../../features/rules/domain/rules_engine.dart';
+import '../../features/sources/data/app_time_source.dart';
 import '../../features/sources/data/aladhan_source.dart';
 import '../database/app_database.dart';
 import '../database/app_repository.dart';
@@ -34,7 +35,10 @@ void callbackDispatcher() {
       );
       final coordinator = SyncCoordinator(
         repository: repository,
-        timeSource: AladhanSource(),
+        timeSource: AppTimeSource(
+          aladhan: AladhanSource(),
+          repository: repository,
+        ),
         rulesEngine: const RulesEngine(),
         syncEngine: syncEngine,
       );

@@ -178,7 +178,8 @@ class _RulesList extends StatelessWidget {
               subtitle: Text(
                 '${rule.titleFilter?.isNotEmpty == true ? rule.titleFilter : 'All events'}'
                 ' · ${_weekdaySummary(rule.daysOfWeek)}'
-                ' · ${_offsetSummary(rule.offsetMinutes)}',
+                ' · ${_offsetSummary(rule.offsetMinutes)}'
+                '${rule.reminderCount > 1 ? ' · ${rule.reminderCount} alarms' : ''}',
               ),
               leading: Icon(
                 rule.enabled ? Icons.rule : Icons.rule_folder_outlined,
@@ -249,6 +250,8 @@ class _RuleDialogState extends State<_RuleDialog> {
   late final TextEditingController _filter;
   late final TextEditingController _nextN;
   late final TextEditingController _offset;
+  late final TextEditingController _reminderCount;
+  late final TextEditingController _reminderInterval;
   late final TextEditingController _label;
   late Set<int> _days;
 
@@ -271,6 +274,12 @@ class _RuleDialogState extends State<_RuleDialog> {
     _offset = TextEditingController(
       text: rule?.offsetMinutes.toString() ?? '0',
     );
+    _reminderCount = TextEditingController(
+      text: rule?.reminderCount.toString() ?? '1',
+    );
+    _reminderInterval = TextEditingController(
+      text: rule?.reminderIntervalMinutes.toString() ?? '1',
+    );
     _label = TextEditingController(text: rule?.label ?? '');
     _days = {...?rule?.daysOfWeek};
   }
@@ -280,6 +289,8 @@ class _RuleDialogState extends State<_RuleDialog> {
     _filter.dispose();
     _nextN.dispose();
     _offset.dispose();
+    _reminderCount.dispose();
+    _reminderInterval.dispose();
     _label.dispose();
     super.dispose();
   }
@@ -328,6 +339,35 @@ class _RuleDialogState extends State<_RuleDialog> {
                 validator: (value) => int.tryParse(value ?? '') == null
                     ? 'Enter a whole number.'
                     : null,
+              ),
+              TextFormField(
+                controller: _reminderCount,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Number of alarms per event',
+                ),
+                validator: (value) {
+                  final count = int.tryParse(value ?? '');
+                  return count == null || count < 1
+                      ? 'Enter a positive whole number.'
+                      : null;
+                },
+              ),
+              TextFormField(
+                controller: _reminderInterval,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Minutes between alarms',
+                ),
+                validator: (value) {
+                  final interval = int.tryParse(value ?? '');
+                  final count = int.tryParse(_reminderCount.text);
+                  return interval == null ||
+                          interval < 0 ||
+                          (count != null && count > 1 && interval == 0)
+                      ? 'Use a positive interval for multiple alarms.'
+                      : null;
+                },
               ),
               TextFormField(
                 controller: _label,
@@ -387,6 +427,8 @@ class _RuleDialogState extends State<_RuleDialog> {
             ? null
             : int.parse(_nextN.text.trim()),
         offsetMinutes: int.parse(_offset.text.trim()),
+        reminderCount: int.parse(_reminderCount.text.trim()),
+        reminderIntervalMinutes: int.parse(_reminderInterval.text.trim()),
         label: label,
         sound: 'default',
         enabled: widget.existing?.enabled ?? true,

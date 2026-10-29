@@ -72,7 +72,13 @@ class SyncCoordinator {
           .toList();
       if (sourceRules.isEmpty) continue;
 
-      final offsets = sourceRules.map((rule) => rule.offsetMinutes);
+      final offsets = sourceRules.expand(
+        (rule) => [
+          rule.offsetMinutes,
+          rule.offsetMinutes +
+              (rule.reminderCount - 1) * rule.reminderIntervalMinutes,
+        ],
+      );
       final minOffset = offsets.reduce(
         (left, right) => left < right ? left : right,
       );

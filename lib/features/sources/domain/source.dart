@@ -1,4 +1,4 @@
-enum SourceType { aladhan, calendar, api }
+enum SourceType { aladhan, sharedText, calendar, api }
 
 class Source {
   Source({

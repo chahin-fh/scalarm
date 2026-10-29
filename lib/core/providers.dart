@@ -13,7 +13,9 @@ import '../features/alarms/domain/scheduled_alarm.dart';
 import '../features/rules/domain/rule.dart';
 import '../features/rules/domain/rules_engine.dart';
 import '../features/sources/data/aladhan_source.dart';
+import '../features/sources/data/app_time_source.dart';
 import '../features/sources/domain/source.dart';
+import '../features/sources/domain/time_source.dart';
 import 'database/app_database.dart';
 import 'database/app_repository.dart';
 import 'permissions/alarm_permissions.dart';
@@ -28,7 +30,14 @@ final appRepositoryProvider = Provider<AppRepository>(
   (ref) => AppRepository(ref.watch(appDatabaseProvider)),
 );
 
-final timeSourceProvider = Provider<AladhanSource>((ref) => AladhanSource());
+final timeSourceProvider = Provider<TimeSource>((ref) {
+  return AppTimeSource(
+    aladhan: ref.watch(aladhanSourceProvider),
+    repository: ref.watch(appRepositoryProvider),
+  );
+});
+
+final aladhanSourceProvider = Provider<AladhanSource>((ref) => AladhanSource());
 
 final rulesEngineProvider = Provider<RulesEngine>((ref) => const RulesEngine());
 

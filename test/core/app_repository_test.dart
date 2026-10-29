@@ -7,6 +7,7 @@ import 'package:timesync/features/alarms/domain/scheduled_alarm.dart';
 import 'package:timesync/features/alarms/domain/sync_record.dart';
 import 'package:timesync/features/rules/domain/rule.dart';
 import 'package:timesync/features/sources/domain/source.dart';
+import 'package:timesync/features/sources/domain/time_event.dart';
 
 void main() {
   late AppDatabase database;
@@ -49,6 +50,51 @@ void main() {
     expect(restoredSource.manualAdjustments, {'Fajr': 5});
     expect(restoredRule.daysOfWeek, {DateTime.monday, DateTime.friday});
     expect(restoredRule.offsetMinutes, -10);
+    expect(restoredRule.reminderCount, 1);
+    expect(restoredRule.reminderIntervalMinutes, 0);
+  });
+
+  test('persists shared events and multi-alarm rules', () async {
+    final source = Source(
+      id: 'shared',
+      name: 'Shared: meeting',
+      type: SourceType.sharedText,
+      timeZone: 'Europe/London',
+    );
+    final event = TimeEvent(
+      id: 'shared:1:0',
+      title: 'meeting',
+      sourceId: source.id,
+      startAtUtc: DateTime.utc(2026, 10, 29, 14, 30),
+      sourceTimeZone: source.timeZone,
+    );
+    final rule = Rule(
+      id: 'shared-rule',
+      sourceId: source.id,
+      titleFilter: 'meeting',
+      daysOfWeek: const {},
+      offsetMinutes: 5,
+      reminderCount: 3,
+      reminderIntervalMinutes: 1,
+      label: 'Meeting',
+    );
+
+    await repository.saveSharedImport(
+      source: source,
+      events: [event],
+      rule: rule,
+    );
+
+    final restored = await repository.getImportedEvents(
+      sourceId: source.id,
+      startAtUtc: DateTime.utc(2026, 10, 28),
+      endAtUtc: DateTime.utc(2026, 10, 30),
+    );
+    expect(restored.single.startAtUtc, event.startAtUtc);
+    expect(restored.single.sourceTimeZone, 'Europe/London');
+    final storedRule = (await repository.getRules(sourceId: source.id)).single;
+    expect(storedRule.reminderCount, 3);
+    expect(storedRule.reminderIntervalMinutes, 1);
   });
 
   test('stores UTC scheduled instants and persists sync result', () async {

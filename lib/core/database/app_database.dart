@@ -26,9 +26,23 @@ class RuleEntries extends Table {
   TextColumn get daysOfWeekJson => text()();
   IntColumn get nextNEvents => integer().nullable()();
   IntColumn get offsetMinutes => integer()();
+  IntColumn get reminderCount => integer().withDefault(const Constant(1))();
+  IntColumn get reminderIntervalMinutes =>
+      integer().withDefault(const Constant(0))();
   TextColumn get label => text()();
   TextColumn get sound => text()();
   BoolColumn get enabled => boolean()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class ImportedEventEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get sourceId => text()();
+  TextColumn get title => text()();
+  IntColumn get startAtUtc => integer()();
+  TextColumn get sourceTimeZone => text()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -66,6 +80,7 @@ class SyncMetadataEntries extends Table {
   tables: [
     SourceEntries,
     RuleEntries,
+    ImportedEventEntries,
     ScheduledAlarmEntries,
     SyncMetadataEntries,
   ],
@@ -76,5 +91,17 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(ruleEntries, ruleEntries.reminderCount);
+        await m.addColumn(ruleEntries, ruleEntries.reminderIntervalMinutes);
+        await m.createTable(importedEventEntries);
+      }
+    },
+  );
 }

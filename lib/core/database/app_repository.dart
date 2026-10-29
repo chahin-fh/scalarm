@@ -7,6 +7,7 @@ import '../../features/alarms/domain/sync_record.dart';
 import '../../features/alarms/domain/sync_status_store.dart';
 import '../../features/rules/domain/rule.dart' as domain;
 import '../../features/sources/domain/source.dart';
+import '../../features/sources/domain/time_event.dart';
 import '../database/app_database.dart';
 
 class AppRepository implements SyncStatusStore {
@@ -63,6 +64,9 @@ class AppRepository implements SyncStatusStore {
         _database.ruleEntries,
       )..where((row) => row.sourceId.equals(sourceId))).go();
       await (_database.delete(
+        _database.importedEventEntries,
+      )..where((row) => row.sourceId.equals(sourceId))).go();
+      await (_database.delete(
         _database.sourceEntries,
       )..where((row) => row.id.equals(sourceId))).go();
     });
@@ -94,11 +98,124 @@ class AppRepository implements SyncStatusStore {
             daysOfWeekJson: jsonEncode(rule.daysOfWeek.toList()..sort()),
             nextNEvents: Value(rule.nextNEvents),
             offsetMinutes: rule.offsetMinutes,
+            reminderCount: Value(rule.reminderCount),
+            reminderIntervalMinutes: Value(rule.reminderIntervalMinutes),
             label: rule.label,
             sound: rule.sound,
             enabled: rule.enabled,
           ),
         );
+  }
+
+  Future<void> saveSharedImport({
+    required Source source,
+    required List<TimeEvent> events,
+    required domain.Rule rule,
+  }) async {
+    if (source.type != SourceType.sharedText ||
+        events.any((event) => event.sourceId != source.id) ||
+        rule.sourceId != source.id) {
+      throw ArgumentError('The shared import must use one shared-text source.');
+    }
+
+    await _database.transaction(() async {
+      await _database
+          .into(_database.sourceEntries)
+          .insertOnConflictUpdate(
+            SourceEntriesCompanion.insert(
+              id: source.id,
+              name: source.name,
+              type: source.type.name,
+              timeZone: source.timeZone,
+              city: Value(source.city),
+              country: Value(source.country),
+              latitude: Value(source.latitude),
+              longitude: Value(source.longitude),
+              calculationMethod: source.calculationMethod,
+              manualAdjustmentsJson: jsonEncode(source.manualAdjustments),
+            ),
+          );
+      await _database
+          .into(_database.ruleEntries)
+          .insertOnConflictUpdate(
+            RuleEntriesCompanion.insert(
+              id: rule.id,
+              sourceId: rule.sourceId,
+              titleFilter: Value(rule.titleFilter),
+              daysOfWeekJson: jsonEncode(rule.daysOfWeek.toList()..sort()),
+              nextNEvents: Value(rule.nextNEvents),
+              offsetMinutes: rule.offsetMinutes,
+              reminderCount: Value(rule.reminderCount),
+              reminderIntervalMinutes: Value(rule.reminderIntervalMinutes),
+              label: rule.label,
+              sound: rule.sound,
+              enabled: rule.enabled,
+            ),
+          );
+      await (_database.delete(
+        _database.importedEventEntries,
+      )..where((row) => row.sourceId.equals(source.id))).go();
+      if (events.isNotEmpty) {
+        await _database.batch((batch) {
+          batch.insertAll(
+            _database.importedEventEntries,
+            events
+                .map(
+                  (event) => ImportedEventEntriesCompanion.insert(
+                    id: event.id,
+                    sourceId: event.sourceId,
+                    title: event.title,
+                    startAtUtc: event.startAtUtc.millisecondsSinceEpoch,
+                    sourceTimeZone: event.sourceTimeZone,
+                  ),
+                )
+                .toList(growable: false),
+          );
+        });
+      }
+    });
+  }
+
+  Future<List<TimeEvent>> getImportedEvents({
+    required String sourceId,
+    required DateTime startAtUtc,
+    required DateTime endAtUtc,
+  }) async {
+    if (!startAtUtc.isUtc ||
+        !endAtUtc.isUtc ||
+        !startAtUtc.isBefore(endAtUtc)) {
+      throw ArgumentError(
+        'Imported-event range must be a non-empty UTC range.',
+      );
+    }
+    final rows =
+        await (_database.select(_database.importedEventEntries)
+              ..where(
+                (row) =>
+                    row.sourceId.equals(sourceId) &
+                    row.startAtUtc.isBiggerOrEqualValue(
+                      startAtUtc.millisecondsSinceEpoch,
+                    ) &
+                    row.startAtUtc.isSmallerThanValue(
+                      endAtUtc.millisecondsSinceEpoch,
+                    ),
+              )
+              ..orderBy([(row) => OrderingTerm.asc(row.startAtUtc)]))
+            .get();
+    return List.unmodifiable(
+      rows.map(
+        (row) => TimeEvent(
+          id: row.id,
+          title: row.title,
+          sourceId: row.sourceId,
+          startAtUtc: DateTime.fromMillisecondsSinceEpoch(
+            row.startAtUtc,
+            isUtc: true,
+          ),
+          sourceTimeZone: row.sourceTimeZone,
+        ),
+      ),
+    );
   }
 
   Future<void> deleteRule(String ruleId) async {
@@ -229,6 +346,8 @@ class AppRepository implements SyncStatusStore {
     daysOfWeek: (jsonDecode(row.daysOfWeekJson) as List).cast<int>().toSet(),
     nextNEvents: row.nextNEvents,
     offsetMinutes: row.offsetMinutes,
+    reminderCount: row.reminderCount,
+    reminderIntervalMinutes: row.reminderIntervalMinutes,
     label: row.label,
     sound: row.sound,
     enabled: row.enabled,

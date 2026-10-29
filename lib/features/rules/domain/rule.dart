@@ -7,6 +7,8 @@ class Rule {
     required this.label,
     this.titleFilter,
     this.nextNEvents,
+    this.reminderCount = 1,
+    this.reminderIntervalMinutes = 0,
     this.sound = 'default',
     this.enabled = true,
   }) : daysOfWeek = Set.unmodifiable(daysOfWeek) {
@@ -26,6 +28,21 @@ class Rule {
         'Must be positive.',
       );
     }
+    if (reminderCount < 1) {
+      throw ArgumentError.value(
+        reminderCount,
+        'reminderCount',
+        'Must be positive.',
+      );
+    }
+    if (reminderIntervalMinutes < 0 ||
+        (reminderCount > 1 && reminderIntervalMinutes == 0)) {
+      throw ArgumentError.value(
+        reminderIntervalMinutes,
+        'reminderIntervalMinutes',
+        'Must be positive when multiple reminders are enabled.',
+      );
+    }
   }
 
   final String id;
@@ -34,6 +51,8 @@ class Rule {
   final Set<int> daysOfWeek;
   final int? nextNEvents;
   final int offsetMinutes;
+  final int reminderCount;
+  final int reminderIntervalMinutes;
   final String label;
   final String sound;
   final bool enabled;

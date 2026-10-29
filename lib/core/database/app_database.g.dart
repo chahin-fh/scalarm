@@ -693,6 +693,30 @@ class $RuleEntriesTable extends RuleEntries
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _reminderCountMeta = const VerificationMeta(
+    'reminderCount',
+  );
+  @override
+  late final GeneratedColumn<int> reminderCount = GeneratedColumn<int>(
+    'reminder_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _reminderIntervalMinutesMeta =
+      const VerificationMeta('reminderIntervalMinutes');
+  @override
+  late final GeneratedColumn<int> reminderIntervalMinutes =
+      GeneratedColumn<int>(
+        'reminder_interval_minutes',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      );
   static const VerificationMeta _labelMeta = const VerificationMeta('label');
   @override
   late final GeneratedColumn<String> label = GeneratedColumn<String>(
@@ -733,6 +757,8 @@ class $RuleEntriesTable extends RuleEntries
     daysOfWeekJson,
     nextNEvents,
     offsetMinutes,
+    reminderCount,
+    reminderIntervalMinutes,
     label,
     sound,
     enabled,
@@ -802,6 +828,24 @@ class $RuleEntriesTable extends RuleEntries
     } else if (isInserting) {
       context.missing(_offsetMinutesMeta);
     }
+    if (data.containsKey('reminder_count')) {
+      context.handle(
+        _reminderCountMeta,
+        reminderCount.isAcceptableOrUnknown(
+          data['reminder_count']!,
+          _reminderCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_interval_minutes')) {
+      context.handle(
+        _reminderIntervalMinutesMeta,
+        reminderIntervalMinutes.isAcceptableOrUnknown(
+          data['reminder_interval_minutes']!,
+          _reminderIntervalMinutesMeta,
+        ),
+      );
+    }
     if (data.containsKey('label')) {
       context.handle(
         _labelMeta,
@@ -859,6 +903,14 @@ class $RuleEntriesTable extends RuleEntries
         DriftSqlType.int,
         data['${effectivePrefix}offset_minutes'],
       )!,
+      reminderCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_count'],
+      )!,
+      reminderIntervalMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_interval_minutes'],
+      )!,
       label: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}label'],
@@ -887,6 +939,8 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
   final String daysOfWeekJson;
   final int? nextNEvents;
   final int offsetMinutes;
+  final int reminderCount;
+  final int reminderIntervalMinutes;
   final String label;
   final String sound;
   final bool enabled;
@@ -897,6 +951,8 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
     required this.daysOfWeekJson,
     this.nextNEvents,
     required this.offsetMinutes,
+    required this.reminderCount,
+    required this.reminderIntervalMinutes,
     required this.label,
     required this.sound,
     required this.enabled,
@@ -914,6 +970,8 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
       map['next_n_events'] = Variable<int>(nextNEvents);
     }
     map['offset_minutes'] = Variable<int>(offsetMinutes);
+    map['reminder_count'] = Variable<int>(reminderCount);
+    map['reminder_interval_minutes'] = Variable<int>(reminderIntervalMinutes);
     map['label'] = Variable<String>(label);
     map['sound'] = Variable<String>(sound);
     map['enabled'] = Variable<bool>(enabled);
@@ -932,6 +990,8 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
           ? const Value.absent()
           : Value(nextNEvents),
       offsetMinutes: Value(offsetMinutes),
+      reminderCount: Value(reminderCount),
+      reminderIntervalMinutes: Value(reminderIntervalMinutes),
       label: Value(label),
       sound: Value(sound),
       enabled: Value(enabled),
@@ -950,6 +1010,10 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
       daysOfWeekJson: serializer.fromJson<String>(json['daysOfWeekJson']),
       nextNEvents: serializer.fromJson<int?>(json['nextNEvents']),
       offsetMinutes: serializer.fromJson<int>(json['offsetMinutes']),
+      reminderCount: serializer.fromJson<int>(json['reminderCount']),
+      reminderIntervalMinutes: serializer.fromJson<int>(
+        json['reminderIntervalMinutes'],
+      ),
       label: serializer.fromJson<String>(json['label']),
       sound: serializer.fromJson<String>(json['sound']),
       enabled: serializer.fromJson<bool>(json['enabled']),
@@ -965,6 +1029,10 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
       'daysOfWeekJson': serializer.toJson<String>(daysOfWeekJson),
       'nextNEvents': serializer.toJson<int?>(nextNEvents),
       'offsetMinutes': serializer.toJson<int>(offsetMinutes),
+      'reminderCount': serializer.toJson<int>(reminderCount),
+      'reminderIntervalMinutes': serializer.toJson<int>(
+        reminderIntervalMinutes,
+      ),
       'label': serializer.toJson<String>(label),
       'sound': serializer.toJson<String>(sound),
       'enabled': serializer.toJson<bool>(enabled),
@@ -978,6 +1046,8 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
     String? daysOfWeekJson,
     Value<int?> nextNEvents = const Value.absent(),
     int? offsetMinutes,
+    int? reminderCount,
+    int? reminderIntervalMinutes,
     String? label,
     String? sound,
     bool? enabled,
@@ -988,6 +1058,9 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
     daysOfWeekJson: daysOfWeekJson ?? this.daysOfWeekJson,
     nextNEvents: nextNEvents.present ? nextNEvents.value : this.nextNEvents,
     offsetMinutes: offsetMinutes ?? this.offsetMinutes,
+    reminderCount: reminderCount ?? this.reminderCount,
+    reminderIntervalMinutes:
+        reminderIntervalMinutes ?? this.reminderIntervalMinutes,
     label: label ?? this.label,
     sound: sound ?? this.sound,
     enabled: enabled ?? this.enabled,
@@ -1008,6 +1081,12 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
       offsetMinutes: data.offsetMinutes.present
           ? data.offsetMinutes.value
           : this.offsetMinutes,
+      reminderCount: data.reminderCount.present
+          ? data.reminderCount.value
+          : this.reminderCount,
+      reminderIntervalMinutes: data.reminderIntervalMinutes.present
+          ? data.reminderIntervalMinutes.value
+          : this.reminderIntervalMinutes,
       label: data.label.present ? data.label.value : this.label,
       sound: data.sound.present ? data.sound.value : this.sound,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
@@ -1023,6 +1102,8 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
           ..write('daysOfWeekJson: $daysOfWeekJson, ')
           ..write('nextNEvents: $nextNEvents, ')
           ..write('offsetMinutes: $offsetMinutes, ')
+          ..write('reminderCount: $reminderCount, ')
+          ..write('reminderIntervalMinutes: $reminderIntervalMinutes, ')
           ..write('label: $label, ')
           ..write('sound: $sound, ')
           ..write('enabled: $enabled')
@@ -1038,6 +1119,8 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
     daysOfWeekJson,
     nextNEvents,
     offsetMinutes,
+    reminderCount,
+    reminderIntervalMinutes,
     label,
     sound,
     enabled,
@@ -1052,6 +1135,8 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
           other.daysOfWeekJson == this.daysOfWeekJson &&
           other.nextNEvents == this.nextNEvents &&
           other.offsetMinutes == this.offsetMinutes &&
+          other.reminderCount == this.reminderCount &&
+          other.reminderIntervalMinutes == this.reminderIntervalMinutes &&
           other.label == this.label &&
           other.sound == this.sound &&
           other.enabled == this.enabled);
@@ -1064,6 +1149,8 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
   final Value<String> daysOfWeekJson;
   final Value<int?> nextNEvents;
   final Value<int> offsetMinutes;
+  final Value<int> reminderCount;
+  final Value<int> reminderIntervalMinutes;
   final Value<String> label;
   final Value<String> sound;
   final Value<bool> enabled;
@@ -1075,6 +1162,8 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
     this.daysOfWeekJson = const Value.absent(),
     this.nextNEvents = const Value.absent(),
     this.offsetMinutes = const Value.absent(),
+    this.reminderCount = const Value.absent(),
+    this.reminderIntervalMinutes = const Value.absent(),
     this.label = const Value.absent(),
     this.sound = const Value.absent(),
     this.enabled = const Value.absent(),
@@ -1087,6 +1176,8 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
     required String daysOfWeekJson,
     this.nextNEvents = const Value.absent(),
     required int offsetMinutes,
+    this.reminderCount = const Value.absent(),
+    this.reminderIntervalMinutes = const Value.absent(),
     required String label,
     required String sound,
     required bool enabled,
@@ -1105,6 +1196,8 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
     Expression<String>? daysOfWeekJson,
     Expression<int>? nextNEvents,
     Expression<int>? offsetMinutes,
+    Expression<int>? reminderCount,
+    Expression<int>? reminderIntervalMinutes,
     Expression<String>? label,
     Expression<String>? sound,
     Expression<bool>? enabled,
@@ -1117,6 +1210,9 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
       if (daysOfWeekJson != null) 'days_of_week_json': daysOfWeekJson,
       if (nextNEvents != null) 'next_n_events': nextNEvents,
       if (offsetMinutes != null) 'offset_minutes': offsetMinutes,
+      if (reminderCount != null) 'reminder_count': reminderCount,
+      if (reminderIntervalMinutes != null)
+        'reminder_interval_minutes': reminderIntervalMinutes,
       if (label != null) 'label': label,
       if (sound != null) 'sound': sound,
       if (enabled != null) 'enabled': enabled,
@@ -1131,6 +1227,8 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
     Value<String>? daysOfWeekJson,
     Value<int?>? nextNEvents,
     Value<int>? offsetMinutes,
+    Value<int>? reminderCount,
+    Value<int>? reminderIntervalMinutes,
     Value<String>? label,
     Value<String>? sound,
     Value<bool>? enabled,
@@ -1143,6 +1241,9 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
       daysOfWeekJson: daysOfWeekJson ?? this.daysOfWeekJson,
       nextNEvents: nextNEvents ?? this.nextNEvents,
       offsetMinutes: offsetMinutes ?? this.offsetMinutes,
+      reminderCount: reminderCount ?? this.reminderCount,
+      reminderIntervalMinutes:
+          reminderIntervalMinutes ?? this.reminderIntervalMinutes,
       label: label ?? this.label,
       sound: sound ?? this.sound,
       enabled: enabled ?? this.enabled,
@@ -1171,6 +1272,14 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
     if (offsetMinutes.present) {
       map['offset_minutes'] = Variable<int>(offsetMinutes.value);
     }
+    if (reminderCount.present) {
+      map['reminder_count'] = Variable<int>(reminderCount.value);
+    }
+    if (reminderIntervalMinutes.present) {
+      map['reminder_interval_minutes'] = Variable<int>(
+        reminderIntervalMinutes.value,
+      );
+    }
     if (label.present) {
       map['label'] = Variable<String>(label.value);
     }
@@ -1195,9 +1304,384 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
           ..write('daysOfWeekJson: $daysOfWeekJson, ')
           ..write('nextNEvents: $nextNEvents, ')
           ..write('offsetMinutes: $offsetMinutes, ')
+          ..write('reminderCount: $reminderCount, ')
+          ..write('reminderIntervalMinutes: $reminderIntervalMinutes, ')
           ..write('label: $label, ')
           ..write('sound: $sound, ')
           ..write('enabled: $enabled, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ImportedEventEntriesTable extends ImportedEventEntries
+    with TableInfo<$ImportedEventEntriesTable, ImportedEventEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ImportedEventEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceIdMeta = const VerificationMeta(
+    'sourceId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+    'source_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startAtUtcMeta = const VerificationMeta(
+    'startAtUtc',
+  );
+  @override
+  late final GeneratedColumn<int> startAtUtc = GeneratedColumn<int>(
+    'start_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceTimeZoneMeta = const VerificationMeta(
+    'sourceTimeZone',
+  );
+  @override
+  late final GeneratedColumn<String> sourceTimeZone = GeneratedColumn<String>(
+    'source_time_zone',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    sourceId,
+    title,
+    startAtUtc,
+    sourceTimeZone,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'imported_event_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ImportedEventEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('source_id')) {
+      context.handle(
+        _sourceIdMeta,
+        sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('start_at_utc')) {
+      context.handle(
+        _startAtUtcMeta,
+        startAtUtc.isAcceptableOrUnknown(
+          data['start_at_utc']!,
+          _startAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_startAtUtcMeta);
+    }
+    if (data.containsKey('source_time_zone')) {
+      context.handle(
+        _sourceTimeZoneMeta,
+        sourceTimeZone.isAcceptableOrUnknown(
+          data['source_time_zone']!,
+          _sourceTimeZoneMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceTimeZoneMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ImportedEventEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ImportedEventEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      sourceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      startAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_at_utc'],
+      )!,
+      sourceTimeZone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_time_zone'],
+      )!,
+    );
+  }
+
+  @override
+  $ImportedEventEntriesTable createAlias(String alias) {
+    return $ImportedEventEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class ImportedEventEntry extends DataClass
+    implements Insertable<ImportedEventEntry> {
+  final String id;
+  final String sourceId;
+  final String title;
+  final int startAtUtc;
+  final String sourceTimeZone;
+  const ImportedEventEntry({
+    required this.id,
+    required this.sourceId,
+    required this.title,
+    required this.startAtUtc,
+    required this.sourceTimeZone,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['source_id'] = Variable<String>(sourceId);
+    map['title'] = Variable<String>(title);
+    map['start_at_utc'] = Variable<int>(startAtUtc);
+    map['source_time_zone'] = Variable<String>(sourceTimeZone);
+    return map;
+  }
+
+  ImportedEventEntriesCompanion toCompanion(bool nullToAbsent) {
+    return ImportedEventEntriesCompanion(
+      id: Value(id),
+      sourceId: Value(sourceId),
+      title: Value(title),
+      startAtUtc: Value(startAtUtc),
+      sourceTimeZone: Value(sourceTimeZone),
+    );
+  }
+
+  factory ImportedEventEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ImportedEventEntry(
+      id: serializer.fromJson<String>(json['id']),
+      sourceId: serializer.fromJson<String>(json['sourceId']),
+      title: serializer.fromJson<String>(json['title']),
+      startAtUtc: serializer.fromJson<int>(json['startAtUtc']),
+      sourceTimeZone: serializer.fromJson<String>(json['sourceTimeZone']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'sourceId': serializer.toJson<String>(sourceId),
+      'title': serializer.toJson<String>(title),
+      'startAtUtc': serializer.toJson<int>(startAtUtc),
+      'sourceTimeZone': serializer.toJson<String>(sourceTimeZone),
+    };
+  }
+
+  ImportedEventEntry copyWith({
+    String? id,
+    String? sourceId,
+    String? title,
+    int? startAtUtc,
+    String? sourceTimeZone,
+  }) => ImportedEventEntry(
+    id: id ?? this.id,
+    sourceId: sourceId ?? this.sourceId,
+    title: title ?? this.title,
+    startAtUtc: startAtUtc ?? this.startAtUtc,
+    sourceTimeZone: sourceTimeZone ?? this.sourceTimeZone,
+  );
+  ImportedEventEntry copyWithCompanion(ImportedEventEntriesCompanion data) {
+    return ImportedEventEntry(
+      id: data.id.present ? data.id.value : this.id,
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      title: data.title.present ? data.title.value : this.title,
+      startAtUtc: data.startAtUtc.present
+          ? data.startAtUtc.value
+          : this.startAtUtc,
+      sourceTimeZone: data.sourceTimeZone.present
+          ? data.sourceTimeZone.value
+          : this.sourceTimeZone,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ImportedEventEntry(')
+          ..write('id: $id, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('title: $title, ')
+          ..write('startAtUtc: $startAtUtc, ')
+          ..write('sourceTimeZone: $sourceTimeZone')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, sourceId, title, startAtUtc, sourceTimeZone);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ImportedEventEntry &&
+          other.id == this.id &&
+          other.sourceId == this.sourceId &&
+          other.title == this.title &&
+          other.startAtUtc == this.startAtUtc &&
+          other.sourceTimeZone == this.sourceTimeZone);
+}
+
+class ImportedEventEntriesCompanion
+    extends UpdateCompanion<ImportedEventEntry> {
+  final Value<String> id;
+  final Value<String> sourceId;
+  final Value<String> title;
+  final Value<int> startAtUtc;
+  final Value<String> sourceTimeZone;
+  final Value<int> rowid;
+  const ImportedEventEntriesCompanion({
+    this.id = const Value.absent(),
+    this.sourceId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.startAtUtc = const Value.absent(),
+    this.sourceTimeZone = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ImportedEventEntriesCompanion.insert({
+    required String id,
+    required String sourceId,
+    required String title,
+    required int startAtUtc,
+    required String sourceTimeZone,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       sourceId = Value(sourceId),
+       title = Value(title),
+       startAtUtc = Value(startAtUtc),
+       sourceTimeZone = Value(sourceTimeZone);
+  static Insertable<ImportedEventEntry> custom({
+    Expression<String>? id,
+    Expression<String>? sourceId,
+    Expression<String>? title,
+    Expression<int>? startAtUtc,
+    Expression<String>? sourceTimeZone,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sourceId != null) 'source_id': sourceId,
+      if (title != null) 'title': title,
+      if (startAtUtc != null) 'start_at_utc': startAtUtc,
+      if (sourceTimeZone != null) 'source_time_zone': sourceTimeZone,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ImportedEventEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? sourceId,
+    Value<String>? title,
+    Value<int>? startAtUtc,
+    Value<String>? sourceTimeZone,
+    Value<int>? rowid,
+  }) {
+    return ImportedEventEntriesCompanion(
+      id: id ?? this.id,
+      sourceId: sourceId ?? this.sourceId,
+      title: title ?? this.title,
+      startAtUtc: startAtUtc ?? this.startAtUtc,
+      sourceTimeZone: sourceTimeZone ?? this.sourceTimeZone,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (startAtUtc.present) {
+      map['start_at_utc'] = Variable<int>(startAtUtc.value);
+    }
+    if (sourceTimeZone.present) {
+      map['source_time_zone'] = Variable<String>(sourceTimeZone.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ImportedEventEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('title: $title, ')
+          ..write('startAtUtc: $startAtUtc, ')
+          ..write('sourceTimeZone: $sourceTimeZone, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2245,6 +2729,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $SourceEntriesTable sourceEntries = $SourceEntriesTable(this);
   late final $RuleEntriesTable ruleEntries = $RuleEntriesTable(this);
+  late final $ImportedEventEntriesTable importedEventEntries =
+      $ImportedEventEntriesTable(this);
   late final $ScheduledAlarmEntriesTable scheduledAlarmEntries =
       $ScheduledAlarmEntriesTable(this);
   late final $SyncMetadataEntriesTable syncMetadataEntries =
@@ -2256,6 +2742,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     sourceEntries,
     ruleEntries,
+    importedEventEntries,
     scheduledAlarmEntries,
     syncMetadataEntries,
   ];
@@ -2577,6 +3064,8 @@ typedef $$RuleEntriesTableCreateCompanionBuilder =
       required String daysOfWeekJson,
       Value<int?> nextNEvents,
       required int offsetMinutes,
+      Value<int> reminderCount,
+      Value<int> reminderIntervalMinutes,
       required String label,
       required String sound,
       required bool enabled,
@@ -2590,6 +3079,8 @@ typedef $$RuleEntriesTableUpdateCompanionBuilder =
       Value<String> daysOfWeekJson,
       Value<int?> nextNEvents,
       Value<int> offsetMinutes,
+      Value<int> reminderCount,
+      Value<int> reminderIntervalMinutes,
       Value<String> label,
       Value<String> sound,
       Value<bool> enabled,
@@ -2632,6 +3123,16 @@ class $$RuleEntriesTableFilterComposer
 
   ColumnFilters<int> get offsetMinutes => $composableBuilder(
     column: $table.offsetMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderCount => $composableBuilder(
+    column: $table.reminderCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderIntervalMinutes => $composableBuilder(
+    column: $table.reminderIntervalMinutes,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2690,6 +3191,16 @@ class $$RuleEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get reminderCount => $composableBuilder(
+    column: $table.reminderCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reminderIntervalMinutes => $composableBuilder(
+    column: $table.reminderIntervalMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get label => $composableBuilder(
     column: $table.label,
     builder: (column) => ColumnOrderings(column),
@@ -2741,6 +3252,16 @@ class $$RuleEntriesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get reminderCount => $composableBuilder(
+    column: $table.reminderCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reminderIntervalMinutes => $composableBuilder(
+    column: $table.reminderIntervalMinutes,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get label =>
       $composableBuilder(column: $table.label, builder: (column) => column);
 
@@ -2788,6 +3309,8 @@ class $$RuleEntriesTableTableManager
                 Value<String> daysOfWeekJson = const Value.absent(),
                 Value<int?> nextNEvents = const Value.absent(),
                 Value<int> offsetMinutes = const Value.absent(),
+                Value<int> reminderCount = const Value.absent(),
+                Value<int> reminderIntervalMinutes = const Value.absent(),
                 Value<String> label = const Value.absent(),
                 Value<String> sound = const Value.absent(),
                 Value<bool> enabled = const Value.absent(),
@@ -2799,6 +3322,8 @@ class $$RuleEntriesTableTableManager
                 daysOfWeekJson: daysOfWeekJson,
                 nextNEvents: nextNEvents,
                 offsetMinutes: offsetMinutes,
+                reminderCount: reminderCount,
+                reminderIntervalMinutes: reminderIntervalMinutes,
                 label: label,
                 sound: sound,
                 enabled: enabled,
@@ -2812,6 +3337,8 @@ class $$RuleEntriesTableTableManager
                 required String daysOfWeekJson,
                 Value<int?> nextNEvents = const Value.absent(),
                 required int offsetMinutes,
+                Value<int> reminderCount = const Value.absent(),
+                Value<int> reminderIntervalMinutes = const Value.absent(),
                 required String label,
                 required String sound,
                 required bool enabled,
@@ -2823,6 +3350,8 @@ class $$RuleEntriesTableTableManager
                 daysOfWeekJson: daysOfWeekJson,
                 nextNEvents: nextNEvents,
                 offsetMinutes: offsetMinutes,
+                reminderCount: reminderCount,
+                reminderIntervalMinutes: reminderIntervalMinutes,
                 label: label,
                 sound: sound,
                 enabled: enabled,
@@ -2857,6 +3386,237 @@ typedef $$RuleEntriesTableProcessedTableManager =
       $$RuleEntriesTableUpdateCompanionBuilder,
       (RuleEntry, BaseReferences<_$AppDatabase, $RuleEntriesTable, RuleEntry>),
       RuleEntry,
+      PrefetchHooks Function()
+    >;
+typedef $$ImportedEventEntriesTableCreateCompanionBuilder =
+    ImportedEventEntriesCompanion Function({
+      required String id,
+      required String sourceId,
+      required String title,
+      required int startAtUtc,
+      required String sourceTimeZone,
+      Value<int> rowid,
+    });
+typedef $$ImportedEventEntriesTableUpdateCompanionBuilder =
+    ImportedEventEntriesCompanion Function({
+      Value<String> id,
+      Value<String> sourceId,
+      Value<String> title,
+      Value<int> startAtUtc,
+      Value<String> sourceTimeZone,
+      Value<int> rowid,
+    });
+
+class $$ImportedEventEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $ImportedEventEntriesTable> {
+  $$ImportedEventEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startAtUtc => $composableBuilder(
+    column: $table.startAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceTimeZone => $composableBuilder(
+    column: $table.sourceTimeZone,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ImportedEventEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ImportedEventEntriesTable> {
+  $$ImportedEventEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startAtUtc => $composableBuilder(
+    column: $table.startAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceTimeZone => $composableBuilder(
+    column: $table.sourceTimeZone,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ImportedEventEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ImportedEventEntriesTable> {
+  $$ImportedEventEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<int> get startAtUtc => $composableBuilder(
+    column: $table.startAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceTimeZone => $composableBuilder(
+    column: $table.sourceTimeZone,
+    builder: (column) => column,
+  );
+}
+
+class $$ImportedEventEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ImportedEventEntriesTable,
+          ImportedEventEntry,
+          $$ImportedEventEntriesTableFilterComposer,
+          $$ImportedEventEntriesTableOrderingComposer,
+          $$ImportedEventEntriesTableAnnotationComposer,
+          $$ImportedEventEntriesTableCreateCompanionBuilder,
+          $$ImportedEventEntriesTableUpdateCompanionBuilder,
+          (
+            ImportedEventEntry,
+            BaseReferences<
+              _$AppDatabase,
+              $ImportedEventEntriesTable,
+              ImportedEventEntry
+            >,
+          ),
+          ImportedEventEntry,
+          PrefetchHooks Function()
+        > {
+  $$ImportedEventEntriesTableTableManager(
+    _$AppDatabase db,
+    $ImportedEventEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ImportedEventEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ImportedEventEntriesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ImportedEventEntriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> sourceId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<int> startAtUtc = const Value.absent(),
+                Value<String> sourceTimeZone = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ImportedEventEntriesCompanion(
+                id: id,
+                sourceId: sourceId,
+                title: title,
+                startAtUtc: startAtUtc,
+                sourceTimeZone: sourceTimeZone,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String sourceId,
+                required String title,
+                required int startAtUtc,
+                required String sourceTimeZone,
+                Value<int> rowid = const Value.absent(),
+              }) => ImportedEventEntriesCompanion.insert(
+                id: id,
+                sourceId: sourceId,
+                title: title,
+                startAtUtc: startAtUtc,
+                sourceTimeZone: sourceTimeZone,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ImportedEventEntriesTable, ImportedEventEntry>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ImportedEventEntriesTable,
+                    ImportedEventEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ImportedEventEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ImportedEventEntriesTable,
+      ImportedEventEntry,
+      $$ImportedEventEntriesTableFilterComposer,
+      $$ImportedEventEntriesTableOrderingComposer,
+      $$ImportedEventEntriesTableAnnotationComposer,
+      $$ImportedEventEntriesTableCreateCompanionBuilder,
+      $$ImportedEventEntriesTableUpdateCompanionBuilder,
+      (
+        ImportedEventEntry,
+        BaseReferences<
+          _$AppDatabase,
+          $ImportedEventEntriesTable,
+          ImportedEventEntry
+        >,
+      ),
+      ImportedEventEntry,
       PrefetchHooks Function()
     >;
 typedef $$ScheduledAlarmEntriesTableCreateCompanionBuilder =
@@ -3442,6 +4202,8 @@ class $AppDatabaseManager {
       $$SourceEntriesTableTableManager(_db, _db.sourceEntries);
   $$RuleEntriesTableTableManager get ruleEntries =>
       $$RuleEntriesTableTableManager(_db, _db.ruleEntries);
+  $$ImportedEventEntriesTableTableManager get importedEventEntries =>
+      $$ImportedEventEntriesTableTableManager(_db, _db.importedEventEntries);
   $$ScheduledAlarmEntriesTableTableManager get scheduledAlarmEntries =>
       $$ScheduledAlarmEntriesTableTableManager(_db, _db.scheduledAlarmEntries);
   $$SyncMetadataEntriesTableTableManager get syncMetadataEntries =>
