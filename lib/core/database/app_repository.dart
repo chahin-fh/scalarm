@@ -44,6 +44,8 @@ class AppRepository implements SyncStatusStore {
             timeZone: source.timeZone,
             city: Value(source.city),
             country: Value(source.country),
+            websiteUrl: Value(source.websiteUrl),
+            websiteKeyword: Value(source.websiteKeyword),
             latitude: Value(source.latitude),
             longitude: Value(source.longitude),
             calculationMethod: source.calculationMethod,
@@ -105,75 +107,6 @@ class AppRepository implements SyncStatusStore {
             enabled: rule.enabled,
           ),
         );
-  }
-
-  Future<void> saveSharedImport({
-    required Source source,
-    required List<TimeEvent> events,
-    required domain.Rule rule,
-  }) async {
-    if (source.type != SourceType.sharedText ||
-        events.any((event) => event.sourceId != source.id) ||
-        rule.sourceId != source.id) {
-      throw ArgumentError('The shared import must use one shared-text source.');
-    }
-
-    await _database.transaction(() async {
-      await _database
-          .into(_database.sourceEntries)
-          .insertOnConflictUpdate(
-            SourceEntriesCompanion.insert(
-              id: source.id,
-              name: source.name,
-              type: source.type.name,
-              timeZone: source.timeZone,
-              city: Value(source.city),
-              country: Value(source.country),
-              latitude: Value(source.latitude),
-              longitude: Value(source.longitude),
-              calculationMethod: source.calculationMethod,
-              manualAdjustmentsJson: jsonEncode(source.manualAdjustments),
-            ),
-          );
-      await _database
-          .into(_database.ruleEntries)
-          .insertOnConflictUpdate(
-            RuleEntriesCompanion.insert(
-              id: rule.id,
-              sourceId: rule.sourceId,
-              titleFilter: Value(rule.titleFilter),
-              daysOfWeekJson: jsonEncode(rule.daysOfWeek.toList()..sort()),
-              nextNEvents: Value(rule.nextNEvents),
-              offsetMinutes: rule.offsetMinutes,
-              reminderCount: Value(rule.reminderCount),
-              reminderIntervalMinutes: Value(rule.reminderIntervalMinutes),
-              label: rule.label,
-              sound: rule.sound,
-              enabled: rule.enabled,
-            ),
-          );
-      await (_database.delete(
-        _database.importedEventEntries,
-      )..where((row) => row.sourceId.equals(source.id))).go();
-      if (events.isNotEmpty) {
-        await _database.batch((batch) {
-          batch.insertAll(
-            _database.importedEventEntries,
-            events
-                .map(
-                  (event) => ImportedEventEntriesCompanion.insert(
-                    id: event.id,
-                    sourceId: event.sourceId,
-                    title: event.title,
-                    startAtUtc: event.startAtUtc.millisecondsSinceEpoch,
-                    sourceTimeZone: event.sourceTimeZone,
-                  ),
-                )
-                .toList(growable: false),
-          );
-        });
-      }
-    });
   }
 
   Future<List<TimeEvent>> getImportedEvents({
@@ -331,6 +264,8 @@ class AppRepository implements SyncStatusStore {
     timeZone: row.timeZone,
     city: row.city,
     country: row.country,
+    websiteUrl: row.websiteUrl,
+    websiteKeyword: row.websiteKeyword,
     latitude: row.latitude,
     longitude: row.longitude,
     calculationMethod: row.calculationMethod,

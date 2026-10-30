@@ -9,9 +9,9 @@
 - Rules select source events by title, weekday, and an optional next-N limit;
   they apply a signed minute offset and can emit multiple reminders with a
   configured interval.
-- `AppTimeSource` dispatches Aladhan requests and locally persisted shared-text
-  events. The Android share target accepts only text the user explicitly shares;
-  matching lines are parsed for times and optional dates.
+- `AppTimeSource` dispatches Aladhan requests, previously saved imported events,
+  and website fetches. Website sources parse clock times from HTML `div`
+  elements containing the configured keyword and repeat date-less times daily.
 - The rules engine is pure Dart. Event weekdays are evaluated in the event's
   source time zone; offsets are applied to the UTC instant, so midnight and DST
   transitions do not depend on the phone's configured time zone.
@@ -30,8 +30,8 @@
 `lib/` is feature-first:
 
 - `core/`: shared persistence, background work, and app wiring.
-- `features/sources/`: source models, source interface, Aladhan implementation,
-  shared-text parser, and source/import screens.
+- `features/sources/`: source models, source interface, Aladhan and website
+  implementations, and source screens.
 - `features/rules/`: rule model, pure rule engine, and preview/editor screen.
 - `features/alarms/`: scheduler adapters, sync engine, and alarm/status screen.
 

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/providers.dart';
 import '../domain/source.dart';
 
 class SourcesScreen extends ConsumerWidget {
-  const SourcesScreen({super.key});
+  const SourcesScreen({super.key, required this.timeZone});
+
+  final String timeZone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,13 +44,32 @@ class SourcesScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => const _AddAladhanDialog(),
-              ),
-              icon: const Icon(Icons.add),
-              label: const Text('Add Aladhan source'),
+            child: Column(
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const _AddAladhanDialog(),
+                    ),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add Aladhan source'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => _AddWebsiteDialog(timeZone: timeZone),
+                    ),
+                    icon: const Icon(Icons.language),
+                    label: const Text('Add website source'),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -64,7 +86,7 @@ class _EmptySources extends StatelessWidget {
     child: Padding(
       padding: EdgeInsets.all(24),
       child: Text(
-        'No sources yet.\nAdd an Aladhan source to start creating prayer-time alarms.',
+        'No sources yet.\nAdd an Aladhan or website source to start creating alarms.',
         textAlign: TextAlign.center,
       ),
     ),
@@ -80,6 +102,7 @@ class _SourceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final location = switch (source.type) {
       SourceType.sharedText => 'Imported text',
+      SourceType.website => source.websiteUrl ?? 'Website',
       _ =>
         source.latitude == null
             ? '${source.city}, ${source.country}'
@@ -89,11 +112,13 @@ class _SourceCard extends StatelessWidget {
       child: ListTile(
         leading: const CircleAvatar(child: Icon(Icons.public)),
         title: Text(source.name),
-        subtitle: Text(
-          source.type == SourceType.aladhan
-              ? '$location\n${source.timeZone} · method ${source.calculationMethod}'
-              : '$location\n${source.timeZone}',
-        ),
+        subtitle: Text(switch (source.type) {
+          SourceType.aladhan =>
+            '$location\n${source.timeZone} · method ${source.calculationMethod}',
+          SourceType.website =>
+            '${source.websiteKeyword} · ${source.timeZone}\n$location',
+          _ => '$location\n${source.timeZone}',
+        }),
         isThreeLine: true,
       ),
     );
@@ -295,6 +320,149 @@ class _AddAladhanDialogState extends ConsumerState<_AddAladhanDialog> {
         for (final entry in _adjustments.entries)
           entry.key: int.parse(entry.value.text.trim()),
       },
+    );
+
+    setState(() => _saving = true);
+    try {
+      await ref.read(appRepositoryProvider).saveSource(source);
+      if (mounted) Navigator.pop(context);
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save source: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+}
+
+class _AddWebsiteDialog extends ConsumerStatefulWidget {
+  const _AddWebsiteDialog({required this.timeZone});
+
+  final String timeZone;
+
+  @override
+  ConsumerState<_AddWebsiteDialog> createState() => _AddWebsiteDialogState();
+}
+
+class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _url = TextEditingController();
+  final _keyword = TextEditingController();
+  late final TextEditingController _timeZone = TextEditingController(
+    text: widget.timeZone,
+  );
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _url.dispose();
+    _keyword.dispose();
+    _timeZone.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Add website source'),
+    content: SizedBox(
+      width: 440,
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _name,
+                decoration: const InputDecoration(labelText: 'Source name'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter a name.'
+                    : null,
+              ),
+              TextFormField(
+                controller: _url,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'Website URL',
+                  hintText: 'https://example.com',
+                ),
+                validator: _validateUrl,
+              ),
+              TextFormField(
+                controller: _keyword,
+                decoration: const InputDecoration(
+                  labelText: 'Keyword in the div',
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter the keyword to find.'
+                    : null,
+              ),
+              TextFormField(
+                controller: _timeZone,
+                decoration: const InputDecoration(
+                  labelText: 'Time zone (IANA)',
+                  helperText: 'Times without dates repeat daily.',
+                ),
+                validator: _validateTimeZone,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: _saving
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Text('Save source'),
+      ),
+    ],
+  );
+
+  String? _validateUrl(String? value) {
+    final uri = Uri.tryParse(value?.trim() ?? '');
+    if (uri == null ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        uri.scheme != 'https' ||
+        uri.userInfo.isNotEmpty) {
+      return 'Enter a valid HTTPS URL.';
+    }
+    return null;
+  }
+
+  String? _validateTimeZone(String? value) {
+    final timeZone = value?.trim() ?? '';
+    if (timeZone.isEmpty ||
+        !tz.timeZoneDatabase.locations.containsKey(timeZone)) {
+      return 'Enter a valid IANA time zone.';
+    }
+    return null;
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final uri = Uri.parse(_url.text.trim());
+    final source = Source(
+      id: const Uuid().v4(),
+      name: _name.text.trim(),
+      type: SourceType.website,
+      timeZone: _timeZone.text.trim(),
+      websiteUrl: uri.toString(),
+      websiteKeyword: _keyword.text.trim(),
     );
 
     setState(() => _saving = true);

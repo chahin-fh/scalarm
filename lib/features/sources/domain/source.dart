@@ -1,4 +1,4 @@
-enum SourceType { aladhan, sharedText, calendar, api }
+enum SourceType { aladhan, sharedText, website, calendar, api }
 
 class Source {
   Source({
@@ -8,6 +8,8 @@ class Source {
     required this.timeZone,
     this.city,
     this.country,
+    this.websiteUrl,
+    this.websiteKeyword,
     this.latitude,
     this.longitude,
     this.calculationMethod = 3,
@@ -24,6 +26,8 @@ class Source {
   final String timeZone;
   final String? city;
   final String? country;
+  final String? websiteUrl;
+  final String? websiteKeyword;
   final double? latitude;
   final double? longitude;
   final int calculationMethod;

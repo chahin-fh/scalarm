@@ -14,6 +14,7 @@ import '../features/rules/domain/rule.dart';
 import '../features/rules/domain/rules_engine.dart';
 import '../features/sources/data/aladhan_source.dart';
 import '../features/sources/data/app_time_source.dart';
+import '../features/sources/data/website_time_source.dart';
 import '../features/sources/domain/source.dart';
 import '../features/sources/domain/time_source.dart';
 import 'database/app_database.dart';
@@ -34,10 +35,15 @@ final timeSourceProvider = Provider<TimeSource>((ref) {
   return AppTimeSource(
     aladhan: ref.watch(aladhanSourceProvider),
     repository: ref.watch(appRepositoryProvider),
+    website: ref.watch(websiteTimeSourceProvider),
   );
 });
 
 final aladhanSourceProvider = Provider<AladhanSource>((ref) => AladhanSource());
+
+final websiteTimeSourceProvider = Provider<WebsiteTimeSource>(
+  (ref) => WebsiteTimeSource(),
+);
 
 final rulesEngineProvider = Provider<RulesEngine>((ref) => const RulesEngine());
 

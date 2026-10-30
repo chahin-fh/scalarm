@@ -3,11 +3,17 @@ import '../domain/time_event.dart';
 import '../domain/time_source.dart';
 import '../../../core/database/app_repository.dart';
 import 'aladhan_source.dart';
+import 'website_time_source.dart';
 
 class AppTimeSource implements TimeSource {
-  const AppTimeSource({required this.aladhan, required this.repository});
+  AppTimeSource({
+    required this.aladhan,
+    required this.repository,
+    WebsiteTimeSource? website,
+  }) : website = website ?? WebsiteTimeSource();
 
   final AladhanSource aladhan;
+  final WebsiteTimeSource website;
   final AppRepository repository;
 
   @override
@@ -24,6 +30,11 @@ class AppTimeSource implements TimeSource {
       ),
       SourceType.sharedText => repository.getImportedEvents(
         sourceId: source.id,
+        startAtUtc: startAtUtc,
+        endAtUtc: endAtUtc,
+      ),
+      SourceType.website => website.getEvents(
+        source: source,
         startAtUtc: startAtUtc,
         endAtUtc: endAtUtc,
       ),

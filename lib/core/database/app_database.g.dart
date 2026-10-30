@@ -67,6 +67,28 @@ class $SourceEntriesTable extends SourceEntries
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _websiteUrlMeta = const VerificationMeta(
+    'websiteUrl',
+  );
+  @override
+  late final GeneratedColumn<String> websiteUrl = GeneratedColumn<String>(
+    'website_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _websiteKeywordMeta = const VerificationMeta(
+    'websiteKeyword',
+  );
+  @override
+  late final GeneratedColumn<String> websiteKeyword = GeneratedColumn<String>(
+    'website_keyword',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _latitudeMeta = const VerificationMeta(
     'latitude',
   );
@@ -119,6 +141,8 @@ class $SourceEntriesTable extends SourceEntries
     timeZone,
     city,
     country,
+    websiteUrl,
+    websiteKeyword,
     latitude,
     longitude,
     calculationMethod,
@@ -175,6 +199,21 @@ class $SourceEntriesTable extends SourceEntries
       context.handle(
         _countryMeta,
         country.isAcceptableOrUnknown(data['country']!, _countryMeta),
+      );
+    }
+    if (data.containsKey('website_url')) {
+      context.handle(
+        _websiteUrlMeta,
+        websiteUrl.isAcceptableOrUnknown(data['website_url']!, _websiteUrlMeta),
+      );
+    }
+    if (data.containsKey('website_keyword')) {
+      context.handle(
+        _websiteKeywordMeta,
+        websiteKeyword.isAcceptableOrUnknown(
+          data['website_keyword']!,
+          _websiteKeywordMeta,
+        ),
       );
     }
     if (data.containsKey('latitude')) {
@@ -244,6 +283,14 @@ class $SourceEntriesTable extends SourceEntries
         DriftSqlType.string,
         data['${effectivePrefix}country'],
       ),
+      websiteUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}website_url'],
+      ),
+      websiteKeyword: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}website_keyword'],
+      ),
       latitude: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}latitude'],
@@ -276,6 +323,8 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
   final String timeZone;
   final String? city;
   final String? country;
+  final String? websiteUrl;
+  final String? websiteKeyword;
   final double? latitude;
   final double? longitude;
   final int calculationMethod;
@@ -287,6 +336,8 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
     required this.timeZone,
     this.city,
     this.country,
+    this.websiteUrl,
+    this.websiteKeyword,
     this.latitude,
     this.longitude,
     required this.calculationMethod,
@@ -304,6 +355,12 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
     }
     if (!nullToAbsent || country != null) {
       map['country'] = Variable<String>(country);
+    }
+    if (!nullToAbsent || websiteUrl != null) {
+      map['website_url'] = Variable<String>(websiteUrl);
+    }
+    if (!nullToAbsent || websiteKeyword != null) {
+      map['website_keyword'] = Variable<String>(websiteKeyword);
     }
     if (!nullToAbsent || latitude != null) {
       map['latitude'] = Variable<double>(latitude);
@@ -326,6 +383,12 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
       country: country == null && nullToAbsent
           ? const Value.absent()
           : Value(country),
+      websiteUrl: websiteUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(websiteUrl),
+      websiteKeyword: websiteKeyword == null && nullToAbsent
+          ? const Value.absent()
+          : Value(websiteKeyword),
       latitude: latitude == null && nullToAbsent
           ? const Value.absent()
           : Value(latitude),
@@ -349,6 +412,8 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
       timeZone: serializer.fromJson<String>(json['timeZone']),
       city: serializer.fromJson<String?>(json['city']),
       country: serializer.fromJson<String?>(json['country']),
+      websiteUrl: serializer.fromJson<String?>(json['websiteUrl']),
+      websiteKeyword: serializer.fromJson<String?>(json['websiteKeyword']),
       latitude: serializer.fromJson<double?>(json['latitude']),
       longitude: serializer.fromJson<double?>(json['longitude']),
       calculationMethod: serializer.fromJson<int>(json['calculationMethod']),
@@ -367,6 +432,8 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
       'timeZone': serializer.toJson<String>(timeZone),
       'city': serializer.toJson<String?>(city),
       'country': serializer.toJson<String?>(country),
+      'websiteUrl': serializer.toJson<String?>(websiteUrl),
+      'websiteKeyword': serializer.toJson<String?>(websiteKeyword),
       'latitude': serializer.toJson<double?>(latitude),
       'longitude': serializer.toJson<double?>(longitude),
       'calculationMethod': serializer.toJson<int>(calculationMethod),
@@ -381,6 +448,8 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
     String? timeZone,
     Value<String?> city = const Value.absent(),
     Value<String?> country = const Value.absent(),
+    Value<String?> websiteUrl = const Value.absent(),
+    Value<String?> websiteKeyword = const Value.absent(),
     Value<double?> latitude = const Value.absent(),
     Value<double?> longitude = const Value.absent(),
     int? calculationMethod,
@@ -392,6 +461,10 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
     timeZone: timeZone ?? this.timeZone,
     city: city.present ? city.value : this.city,
     country: country.present ? country.value : this.country,
+    websiteUrl: websiteUrl.present ? websiteUrl.value : this.websiteUrl,
+    websiteKeyword: websiteKeyword.present
+        ? websiteKeyword.value
+        : this.websiteKeyword,
     latitude: latitude.present ? latitude.value : this.latitude,
     longitude: longitude.present ? longitude.value : this.longitude,
     calculationMethod: calculationMethod ?? this.calculationMethod,
@@ -405,6 +478,12 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
       timeZone: data.timeZone.present ? data.timeZone.value : this.timeZone,
       city: data.city.present ? data.city.value : this.city,
       country: data.country.present ? data.country.value : this.country,
+      websiteUrl: data.websiteUrl.present
+          ? data.websiteUrl.value
+          : this.websiteUrl,
+      websiteKeyword: data.websiteKeyword.present
+          ? data.websiteKeyword.value
+          : this.websiteKeyword,
       latitude: data.latitude.present ? data.latitude.value : this.latitude,
       longitude: data.longitude.present ? data.longitude.value : this.longitude,
       calculationMethod: data.calculationMethod.present
@@ -425,6 +504,8 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
           ..write('timeZone: $timeZone, ')
           ..write('city: $city, ')
           ..write('country: $country, ')
+          ..write('websiteUrl: $websiteUrl, ')
+          ..write('websiteKeyword: $websiteKeyword, ')
           ..write('latitude: $latitude, ')
           ..write('longitude: $longitude, ')
           ..write('calculationMethod: $calculationMethod, ')
@@ -441,6 +522,8 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
     timeZone,
     city,
     country,
+    websiteUrl,
+    websiteKeyword,
     latitude,
     longitude,
     calculationMethod,
@@ -456,6 +539,8 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
           other.timeZone == this.timeZone &&
           other.city == this.city &&
           other.country == this.country &&
+          other.websiteUrl == this.websiteUrl &&
+          other.websiteKeyword == this.websiteKeyword &&
           other.latitude == this.latitude &&
           other.longitude == this.longitude &&
           other.calculationMethod == this.calculationMethod &&
@@ -469,6 +554,8 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
   final Value<String> timeZone;
   final Value<String?> city;
   final Value<String?> country;
+  final Value<String?> websiteUrl;
+  final Value<String?> websiteKeyword;
   final Value<double?> latitude;
   final Value<double?> longitude;
   final Value<int> calculationMethod;
@@ -481,6 +568,8 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
     this.timeZone = const Value.absent(),
     this.city = const Value.absent(),
     this.country = const Value.absent(),
+    this.websiteUrl = const Value.absent(),
+    this.websiteKeyword = const Value.absent(),
     this.latitude = const Value.absent(),
     this.longitude = const Value.absent(),
     this.calculationMethod = const Value.absent(),
@@ -494,6 +583,8 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
     required String timeZone,
     this.city = const Value.absent(),
     this.country = const Value.absent(),
+    this.websiteUrl = const Value.absent(),
+    this.websiteKeyword = const Value.absent(),
     this.latitude = const Value.absent(),
     this.longitude = const Value.absent(),
     required int calculationMethod,
@@ -512,6 +603,8 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
     Expression<String>? timeZone,
     Expression<String>? city,
     Expression<String>? country,
+    Expression<String>? websiteUrl,
+    Expression<String>? websiteKeyword,
     Expression<double>? latitude,
     Expression<double>? longitude,
     Expression<int>? calculationMethod,
@@ -525,6 +618,8 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
       if (timeZone != null) 'time_zone': timeZone,
       if (city != null) 'city': city,
       if (country != null) 'country': country,
+      if (websiteUrl != null) 'website_url': websiteUrl,
+      if (websiteKeyword != null) 'website_keyword': websiteKeyword,
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
       if (calculationMethod != null) 'calculation_method': calculationMethod,
@@ -541,6 +636,8 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
     Value<String>? timeZone,
     Value<String?>? city,
     Value<String?>? country,
+    Value<String?>? websiteUrl,
+    Value<String?>? websiteKeyword,
     Value<double?>? latitude,
     Value<double?>? longitude,
     Value<int>? calculationMethod,
@@ -554,6 +651,8 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
       timeZone: timeZone ?? this.timeZone,
       city: city ?? this.city,
       country: country ?? this.country,
+      websiteUrl: websiteUrl ?? this.websiteUrl,
+      websiteKeyword: websiteKeyword ?? this.websiteKeyword,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       calculationMethod: calculationMethod ?? this.calculationMethod,
@@ -584,6 +683,12 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
     if (country.present) {
       map['country'] = Variable<String>(country.value);
     }
+    if (websiteUrl.present) {
+      map['website_url'] = Variable<String>(websiteUrl.value);
+    }
+    if (websiteKeyword.present) {
+      map['website_keyword'] = Variable<String>(websiteKeyword.value);
+    }
     if (latitude.present) {
       map['latitude'] = Variable<double>(latitude.value);
     }
@@ -613,6 +718,8 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
           ..write('timeZone: $timeZone, ')
           ..write('city: $city, ')
           ..write('country: $country, ')
+          ..write('websiteUrl: $websiteUrl, ')
+          ..write('websiteKeyword: $websiteKeyword, ')
           ..write('latitude: $latitude, ')
           ..write('longitude: $longitude, ')
           ..write('calculationMethod: $calculationMethod, ')
@@ -2756,6 +2863,8 @@ typedef $$SourceEntriesTableCreateCompanionBuilder =
       required String timeZone,
       Value<String?> city,
       Value<String?> country,
+      Value<String?> websiteUrl,
+      Value<String?> websiteKeyword,
       Value<double?> latitude,
       Value<double?> longitude,
       required int calculationMethod,
@@ -2770,6 +2879,8 @@ typedef $$SourceEntriesTableUpdateCompanionBuilder =
       Value<String> timeZone,
       Value<String?> city,
       Value<String?> country,
+      Value<String?> websiteUrl,
+      Value<String?> websiteKeyword,
       Value<double?> latitude,
       Value<double?> longitude,
       Value<int> calculationMethod,
@@ -2813,6 +2924,16 @@ class $$SourceEntriesTableFilterComposer
 
   ColumnFilters<String> get country => $composableBuilder(
     column: $table.country,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get websiteUrl => $composableBuilder(
+    column: $table.websiteUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get websiteKeyword => $composableBuilder(
+    column: $table.websiteKeyword,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2876,6 +2997,16 @@ class $$SourceEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get websiteUrl => $composableBuilder(
+    column: $table.websiteUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get websiteKeyword => $composableBuilder(
+    column: $table.websiteKeyword,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get latitude => $composableBuilder(
     column: $table.latitude,
     builder: (column) => ColumnOrderings(column),
@@ -2923,6 +3054,16 @@ class $$SourceEntriesTableAnnotationComposer
 
   GeneratedColumn<String> get country =>
       $composableBuilder(column: $table.country, builder: (column) => column);
+
+  GeneratedColumn<String> get websiteUrl => $composableBuilder(
+    column: $table.websiteUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get websiteKeyword => $composableBuilder(
+    column: $table.websiteKeyword,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<double> get latitude =>
       $composableBuilder(column: $table.latitude, builder: (column) => column);
@@ -2978,6 +3119,8 @@ class $$SourceEntriesTableTableManager
                 Value<String> timeZone = const Value.absent(),
                 Value<String?> city = const Value.absent(),
                 Value<String?> country = const Value.absent(),
+                Value<String?> websiteUrl = const Value.absent(),
+                Value<String?> websiteKeyword = const Value.absent(),
                 Value<double?> latitude = const Value.absent(),
                 Value<double?> longitude = const Value.absent(),
                 Value<int> calculationMethod = const Value.absent(),
@@ -2990,6 +3133,8 @@ class $$SourceEntriesTableTableManager
                 timeZone: timeZone,
                 city: city,
                 country: country,
+                websiteUrl: websiteUrl,
+                websiteKeyword: websiteKeyword,
                 latitude: latitude,
                 longitude: longitude,
                 calculationMethod: calculationMethod,
@@ -3004,6 +3149,8 @@ class $$SourceEntriesTableTableManager
                 required String timeZone,
                 Value<String?> city = const Value.absent(),
                 Value<String?> country = const Value.absent(),
+                Value<String?> websiteUrl = const Value.absent(),
+                Value<String?> websiteKeyword = const Value.absent(),
                 Value<double?> latitude = const Value.absent(),
                 Value<double?> longitude = const Value.absent(),
                 required int calculationMethod,
@@ -3016,6 +3163,8 @@ class $$SourceEntriesTableTableManager
                 timeZone: timeZone,
                 city: city,
                 country: country,
+                websiteUrl: websiteUrl,
+                websiteKeyword: websiteKeyword,
                 latitude: latitude,
                 longitude: longitude,
                 calculationMethod: calculationMethod,

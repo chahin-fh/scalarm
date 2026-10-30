@@ -114,18 +114,9 @@ void main() {
         type: SourceType.sharedText,
         timeZone: 'Europe/London',
       );
-      await repository.saveSharedImport(
-        source: source,
-        events: [
-          TimeEvent(
-            id: 'shared:event',
-            title: 'meeting',
-            sourceId: source.id,
-            startAtUtc: DateTime.utc(2026, 3, 29, 14, 30),
-            sourceTimeZone: source.timeZone,
-          ),
-        ],
-        rule: Rule(
+      await repository.saveSource(source);
+      await repository.saveRule(
+        Rule(
           id: 'shared-rule',
           sourceId: source.id,
           titleFilter: 'meeting',
@@ -136,6 +127,23 @@ void main() {
           label: 'Meeting',
         ),
       );
+      await database
+          .into(database.importedEventEntries)
+          .insert(
+            ImportedEventEntriesCompanion.insert(
+              id: 'shared:event',
+              sourceId: source.id,
+              title: 'meeting',
+              startAtUtc: DateTime.utc(
+                2026,
+                3,
+                29,
+                14,
+                30,
+              ).millisecondsSinceEpoch,
+              sourceTimeZone: source.timeZone,
+            ),
+          );
       final sharedCoordinator = SyncCoordinator(
         repository: repository,
         timeSource: AppTimeSource(

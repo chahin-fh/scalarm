@@ -54,7 +54,26 @@ void main() {
     expect(restoredRule.reminderIntervalMinutes, 0);
   });
 
-  test('persists shared events and multi-alarm rules', () async {
+  test('persists website URL, keyword, and time zone', () async {
+    final source = Source(
+      id: 'website',
+      name: 'Opening time',
+      type: SourceType.website,
+      timeZone: 'Africa/Tunis',
+      websiteUrl: 'https://example.com/times',
+      websiteKeyword: 'Opening',
+    );
+
+    await repository.saveSource(source);
+
+    final restored = await repository.getSource(source.id);
+    expect(restored!.type, SourceType.website);
+    expect(restored.websiteUrl, source.websiteUrl);
+    expect(restored.websiteKeyword, source.websiteKeyword);
+    expect(restored.timeZone, 'Africa/Tunis');
+  });
+
+  test('reads previously saved imported events', () async {
     final source = Source(
       id: 'shared',
       name: 'Shared: meeting',
@@ -79,11 +98,19 @@ void main() {
       label: 'Meeting',
     );
 
-    await repository.saveSharedImport(
-      source: source,
-      events: [event],
-      rule: rule,
-    );
+    await repository.saveSource(source);
+    await repository.saveRule(rule);
+    await database
+        .into(database.importedEventEntries)
+        .insert(
+          ImportedEventEntriesCompanion.insert(
+            id: event.id,
+            sourceId: event.sourceId,
+            title: event.title,
+            startAtUtc: event.startAtUtc.millisecondsSinceEpoch,
+            sourceTimeZone: event.sourceTimeZone,
+          ),
+        );
 
     final restored = await repository.getImportedEvents(
       sourceId: source.id,

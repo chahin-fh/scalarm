@@ -20,17 +20,12 @@
   writing an AlarmManager channel. It provides exact native scheduling,
   notifications, audio playback, and reboot recovery. Android remains the only
   supported platform for actual scheduling in this release.
-- **Shared-text input:** register TimeSync as an Android `ACTION_SEND` target
-  for `text/plain`. Parse only text explicitly shared by the user (or pasted
-  into the app), matching time-bearing lines by a user-selected keyword. Do not
-  scrape arbitrary app screens or website pages.
-- **Shared-text alarms:** interpret imported times in the phone's IANA timezone.
-  A time without a date is a one-time event at its next occurrence; an explicit
-  date is accepted in `dd/mm/yyyy` or `yyyy-mm-dd` format. Generate each
-  reminder from the configured first offset and inter-alarm interval.
-- **Clock integration:** schedule imported reminders through TimeSync's alarm
-  adapter. Do not assume third-party apps can insert alarms into Samsung,
-  Xiaomi, or other manufacturers' Clock apps.
+- **Website time source:** fetch the user's HTTPS URL and extract clock times
+  from HTML `div` elements containing the configured keyword. Repeat
+  date-less times daily in the selected IANA timezone. JavaScript-rendered
+  pages are unsupported.
+- **Previously imported events:** keep reading already stored imported events
+  so removing the Import interface does not discard existing alarms or data.
 - **Background sync:** use WorkManager periodic scheduling, which is best effort
   and not an exact daily timer. Exact alarm execution is independently handled
   by the alarm plugin.

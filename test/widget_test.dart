@@ -8,7 +8,7 @@ import 'package:timesync/features/sources/domain/source.dart';
 import 'package:timesync/features/sources/presentation/time_sync_app.dart';
 
 void main() {
-  testWidgets('shows the four MVP navigation destinations', (tester) async {
+  testWidgets('shows the three MVP navigation destinations', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -35,7 +35,8 @@ void main() {
     expect(find.text('Sources'), findsOneWidget);
     expect(find.text('Rules'), findsOneWidget);
     expect(find.text('Alarms'), findsOneWidget);
-    expect(find.text('Import'), findsOneWidget);
+    expect(find.text('Import'), findsNothing);
     expect(find.text('Your sources'), findsOneWidget);
+    expect(find.text('Add website source'), findsOneWidget);
   });
 }

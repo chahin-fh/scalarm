@@ -10,6 +10,8 @@ class SourceEntries extends Table {
   TextColumn get timeZone => text()();
   TextColumn get city => text().nullable()();
   TextColumn get country => text().nullable()();
+  TextColumn get websiteUrl => text().nullable()();
+  TextColumn get websiteKeyword => text().nullable()();
   RealColumn get latitude => real().nullable()();
   RealColumn get longitude => real().nullable()();
   IntColumn get calculationMethod => integer()();
@@ -91,7 +93,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -101,6 +103,10 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(ruleEntries, ruleEntries.reminderCount);
         await m.addColumn(ruleEntries, ruleEntries.reminderIntervalMinutes);
         await m.createTable(importedEventEntries);
+      }
+      if (from < 3) {
+        await m.addColumn(sourceEntries, sourceEntries.websiteUrl);
+        await m.addColumn(sourceEntries, sourceEntries.websiteKeyword);
       }
     },
   );
