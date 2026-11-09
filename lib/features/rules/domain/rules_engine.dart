@@ -60,8 +60,9 @@ class RulesEngine {
         for (var index = 0; index < rule.reminderCount; index++) {
           final scheduledAt = event.startAtUtc.add(
             Duration(
-              minutes:
-                  rule.offsetMinutes + index * rule.reminderIntervalMinutes,
+              seconds:
+                  rule.offsetMinutes * 60 +
+                  index * rule.reminderIntervalSeconds,
             ),
           );
           if (scheduledAt.isBefore(nowUtc) ||

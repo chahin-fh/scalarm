@@ -10,7 +10,7 @@ import 'package:timesync/features/sources/domain/source.dart';
 void main() {
   setUpAll(timezone_data.initializeTimeZones);
 
-  test('extracts matching div times and repeats them each day', () async {
+  test('extracts page times and repeats them each day', () async {
     final adapter = _FixtureAdapter('''
       <div>Opening time: 8:30 AM and ١٤:٤٥</div>
       <div>Other event: 10:00</div>
@@ -25,15 +25,36 @@ void main() {
     );
 
     expect(adapter.request!.uri.toString(), 'https://example.com/times');
-    expect(events, hasLength(4));
-    expect(events.map((event) => event.title).toSet(), {'Opening'});
+    expect(events, hasLength(6));
+    expect(events.map((event) => event.title).toSet(), {
+      'Opening 08:30',
+      'Opening 10:00',
+      'Opening 14:45',
+    });
     expect(events.map((event) => event.startAtUtc).toList(), [
       DateTime.utc(2026, 10, 30, 8, 30),
+      DateTime.utc(2026, 10, 30, 10),
       DateTime.utc(2026, 10, 30, 14, 45),
       DateTime.utc(2026, 10, 31, 8, 30),
+      DateTime.utc(2026, 10, 31, 10),
       DateTime.utc(2026, 10, 31, 14, 45),
     ]);
-    expect(events.map((event) => event.id).toSet(), hasLength(4));
+    expect(events.map((event) => event.id).toSet(), hasLength(6));
+  });
+
+  test('discovers and normalizes all times from the page', () async {
+    final source = WebsiteTimeSource(
+      dio: Dio()
+        ..httpClientAdapter = _FixtureAdapter('''
+          <body><p>Opening at 8:30 AM</p><footer>١٤:٤٥</footer></body>
+          <script>const refreshAt = "23:59";</script>
+        '''),
+    );
+
+    expect(
+      await source.discoverTimes(url: 'https://example.com/times'),
+      ['08:30', '14:45'],
+    );
   });
 
   test('rejects website URLs that do not use HTTPS', () async {
@@ -52,7 +73,7 @@ void main() {
     );
   });
 
-  test('reports when no matching div contains a time', () async {
+  test('reports when the page contains no times', () async {
     final source = WebsiteTimeSource(
       dio: Dio()
         ..httpClientAdapter = _FixtureAdapter('<div>Opening soon</div>'),

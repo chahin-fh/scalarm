@@ -73,6 +73,63 @@ void main() {
     expect(restored.timeZone, 'Africa/Tunis');
   });
 
+  test(
+    'saves a website source and its selected-time alarms together',
+    () async {
+      final source = Source(
+        id: 'website-setup',
+        name: 'Prayer times',
+        type: SourceType.website,
+        timeZone: 'Africa/Tunis',
+        websiteUrl: 'https://example.com/times',
+      );
+      final alarm = Rule(
+        id: '08:30',
+        sourceId: source.id,
+        titleFilter: '08:30',
+        daysOfWeek: const {DateTime.monday, DateTime.friday},
+        offsetMinutes: 0,
+        reminderCount: 3,
+        reminderIntervalMinutes: 10,
+        label: '08:30',
+      );
+
+      await repository.saveSourceWithRules(source, [alarm]);
+
+      expect((await repository.getSource(source.id))!.websiteKeyword, isNull);
+      final restored = (await repository.getRules(sourceId: source.id)).single;
+      expect(restored.titleFilter, '08:30');
+      expect(restored.daysOfWeek, {DateTime.monday, DateTime.friday});
+      expect(restored.reminderCount, 3);
+      expect(restored.reminderIntervalMinutes, 10);
+    },
+  );
+
+  test('persists reminder intervals in seconds', () async {
+    final source = Source(
+      id: 'seconds-source',
+      name: 'Seconds',
+      type: SourceType.website,
+      timeZone: 'UTC',
+      websiteUrl: 'https://example.com',
+    );
+    final rule = Rule(
+      id: 'seconds-rule',
+      sourceId: source.id,
+      daysOfWeek: const {},
+      offsetMinutes: 0,
+      reminderCount: 2,
+      reminderIntervalSeconds: 30,
+      label: 'Seconds',
+    );
+
+    await repository.saveSource(source);
+    await repository.saveRule(rule);
+
+    final restored = (await repository.getRules(sourceId: source.id)).single;
+    expect(restored.reminderIntervalSeconds, 30);
+  });
+
   test('reads previously saved imported events', () async {
     final source = Source(
       id: 'shared',

@@ -43,71 +43,15 @@ class WebsiteTimeSource implements TimeSource {
     }
 
     final url = source.websiteUrl?.trim();
-    final keyword = source.websiteKeyword?.trim();
-    if (url == null || keyword == null || keyword.isEmpty) {
-      throw ArgumentError('A website source requires a URL and keyword.');
+    if (url == null || url.isEmpty) {
+      throw ArgumentError('A website source requires a URL.');
     }
-    final uri = Uri.tryParse(url);
-    if (uri == null ||
-        !uri.hasAuthority ||
-        uri.host.isEmpty ||
-        uri.scheme != 'https' ||
-        uri.userInfo.isNotEmpty) {
-      throw ArgumentError.value(
-        url,
-        'source.websiteUrl',
-        'Must be an HTTPS URL.',
-      );
-    }
-
     final location = tz.getLocation(source.timeZone);
-    final response = await _dio.get<String>(
-      uri.toString(),
-      options: Options(responseType: ResponseType.plain),
-    );
-    final html = response.data;
-    if (html == null || html.isEmpty) {
-      throw const FormatException('The website returned an empty page.');
-    }
-
-    final normalizedKeyword = _normalizeDigits(keyword).toLowerCase();
-    final times = <({int hour, int minute})>{};
-    final document = html_parser.parse(html);
-    for (final div in document.querySelectorAll('div')) {
-      final text = _normalizeDigits(div.text);
-      if (!text.toLowerCase().contains(normalizedKeyword)) continue;
-
-      for (final match in _timePattern.allMatches(text)) {
-        var hour = int.parse(match.group(1)!);
-        final minute = int.parse(match.group(2)!);
-        final meridiem = match.group(3)?.toUpperCase();
-        if (minute > 59 ||
-            (meridiem == null && hour > 23) ||
-            (meridiem != null && (hour < 1 || hour > 12))) {
-          throw FormatException(
-            'Invalid time in a matching website div: ${match[0]}',
-          );
-        }
-        if (meridiem != null) {
-          hour = hour % 12 + (meridiem == 'PM' ? 12 : 0);
-        }
-        times.add((hour: hour, minute: minute));
-      }
-    }
-
-    if (times.isEmpty) {
-      throw StateError(
-        'No times were found in a website div containing "$keyword".',
-      );
-    }
-
-    final sortedTimes = times.toList()
-      ..sort((left, right) {
-        final hourComparison = left.hour.compareTo(right.hour);
-        return hourComparison != 0
-            ? hourComparison
-            : left.minute.compareTo(right.minute);
-      });
+    final legacyKeyword = source.websiteKeyword?.trim();
+    final times = (await discoverTimes(url: url)).map((time) {
+      final parts = time.split(':');
+      return (hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+    });
     final firstLocalDay = tz.TZDateTime.from(startAtUtc, location);
     final lastLocalDay = tz.TZDateTime.from(
       endAtUtc.subtract(const Duration(microseconds: 1)),
@@ -126,7 +70,7 @@ class WebsiteTimeSource implements TimeSource {
     final events = <TimeEvent>[];
 
     while (!date.isAfter(endDate)) {
-      for (final time in sortedTimes) {
+      for (final time in times) {
         final localTime = tz.TZDateTime(
           location,
           date.year,
@@ -149,7 +93,9 @@ class WebsiteTimeSource implements TimeSource {
         events.add(
           TimeEvent(
             id: '${source.id}:$dateKey:$timeKey',
-            title: keyword,
+            title: legacyKeyword == null || legacyKeyword.isEmpty
+                ? timeKey
+                : '$legacyKeyword $timeKey',
             sourceId: source.id,
             startAtUtc: instant,
             sourceTimeZone: source.timeZone,
@@ -160,6 +106,73 @@ class WebsiteTimeSource implements TimeSource {
     }
 
     return List.unmodifiable(events);
+  }
+
+  Future<List<String>> discoverTimes({required String url}) async {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        uri.scheme != 'https' ||
+        uri.userInfo.isNotEmpty) {
+      throw ArgumentError.value(
+        url,
+        'url',
+        'Must be an HTTPS URL.',
+      );
+    }
+
+    final response = await _dio.get<String>(
+      uri.toString(),
+      options: Options(responseType: ResponseType.plain),
+    );
+    final html = response.data;
+    if (html == null || html.isEmpty) {
+      throw const FormatException('The website returned an empty page.');
+    }
+
+    final document = html_parser.parse(html);
+    for (final element in document.querySelectorAll(
+      'script, style, noscript, svg, template',
+    )) {
+      element.remove();
+    }
+    final text = _normalizeDigits(
+      document.body?.text ?? document.documentElement?.text ?? '',
+    );
+    final times = <({int hour, int minute})>{};
+    for (final match in _timePattern.allMatches(text)) {
+      var hour = int.parse(match.group(1)!);
+      final minute = int.parse(match.group(2)!);
+      final meridiem = match.group(3)?.toUpperCase();
+      if (minute > 59 ||
+          (meridiem == null && hour > 23) ||
+          (meridiem != null && (hour < 1 || hour > 12))) {
+        continue;
+      }
+      if (meridiem != null) {
+        hour = hour % 12 + (meridiem == 'PM' ? 12 : 0);
+      }
+      times.add((hour: hour, minute: minute));
+    }
+
+    final sortedTimes = times.toList()
+      ..sort((left, right) {
+        final hourComparison = left.hour.compareTo(right.hour);
+        return hourComparison != 0
+            ? hourComparison
+            : left.minute.compareTo(right.minute);
+      });
+    if (sortedTimes.isEmpty) {
+      throw StateError('No times were found on the website page.');
+    }
+    return List.unmodifiable(
+      sortedTimes.map(
+        (time) =>
+            '${time.hour.toString().padLeft(2, '0')}:'
+            '${time.minute.toString().padLeft(2, '0')}',
+      ),
+    );
   }
 
   String _normalizeDigits(String value) {

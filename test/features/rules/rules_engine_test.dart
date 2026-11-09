@@ -34,6 +34,7 @@ void main() {
     int offset = 0,
     int reminderCount = 1,
     int reminderIntervalMinutes = 0,
+    int? reminderIntervalSeconds,
     String label = 'Prayer',
     bool enabled = true,
   }) => Rule(
@@ -45,6 +46,7 @@ void main() {
     offsetMinutes: offset,
     reminderCount: reminderCount,
     reminderIntervalMinutes: reminderIntervalMinutes,
+    reminderIntervalSeconds: reminderIntervalSeconds,
     label: label,
     enabled: enabled,
   );
@@ -96,6 +98,32 @@ void main() {
     ]);
   });
 
+  test('supports reminder spacing in seconds', () {
+    final alarms = engine.generate(
+      events: [event('meeting', DateTime.utc(2026, 3, 29, 14, 30))],
+      rules: [rule(reminderCount: 2, reminderIntervalSeconds: 30)],
+      nowUtc: now,
+    );
+
+    expect(alarms.map((alarm) => alarm.scheduledAtUtc), [
+      DateTime.utc(2026, 3, 29, 14, 30),
+      DateTime.utc(2026, 3, 29, 14, 30, 30),
+    ]);
+  });
+
+  test('supports reminder spacing in hours', () {
+    final alarms = engine.generate(
+      events: [event('meeting', DateTime.utc(2026, 3, 29, 14, 30))],
+      rules: [rule(reminderCount: 2, reminderIntervalSeconds: 3600)],
+      nowUtc: now,
+    );
+
+    expect(alarms.map((alarm) => alarm.scheduledAtUtc), [
+      DateTime.utc(2026, 3, 29, 14, 30),
+      DateTime.utc(2026, 3, 29, 15, 30),
+    ]);
+  });
+
   test(
     'excludes alarms moved before now and includes the end-exclusive window',
     () {
@@ -126,6 +154,23 @@ void main() {
     );
 
     expect(alarms.map((alarm) => alarm.eventId), ['first']);
+  });
+
+  test('a website time setup only schedules its selected time', () {
+    final alarms = engine.generate(
+      events: [
+        event(
+          'selected-time',
+          DateTime.utc(2026, 3, 29, 8, 30),
+          title: '08:30',
+        ),
+        event('unselected-time', DateTime.utc(2026, 3, 29, 9), title: '09:00'),
+      ],
+      rules: [rule(titleFilter: '08:30')],
+      nowUtc: now,
+    );
+
+    expect(alarms.map((alarm) => alarm.eventId), ['selected-time']);
   });
 
   test('ignores events from other sources and disabled rules', () {

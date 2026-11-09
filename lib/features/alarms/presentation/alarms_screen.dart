@@ -109,7 +109,7 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen>
               data: (items) => items.isEmpty
                   ? const Center(
                       child: Text(
-                        'No alarms scheduled.\nCreate a source and rule, then sync.',
+                        'No alarms scheduled.\nAdd a source, set up alarms, then sync.',
                         textAlign: TextAlign.center,
                       ),
                     )

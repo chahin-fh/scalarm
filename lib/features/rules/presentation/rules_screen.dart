@@ -9,7 +9,9 @@ import '../../sources/domain/source.dart';
 import '../../alarms/domain/desired_alarm.dart';
 
 class RulesScreen extends ConsumerStatefulWidget {
-  const RulesScreen({super.key});
+  const RulesScreen({super.key, this.sourceId});
+
+  final String? sourceId;
 
   @override
   ConsumerState<RulesScreen> createState() => _RulesScreenState();
@@ -28,11 +30,12 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
       data: (items) {
         if (items.isEmpty) {
           return const _EmptyRules(
-            message: 'Add a source first, then create rules for its events.',
+            message: 'Add a source first, then set up its alarms.',
           );
         }
-        final sourceId = items.any((item) => item.id == _selectedSourceId)
-            ? _selectedSourceId!
+        final selectedSourceId = _selectedSourceId ?? widget.sourceId;
+        final sourceId = items.any((item) => item.id == selectedSourceId)
+            ? selectedSourceId!
             : items.first.id;
         final source = items.firstWhere((item) => item.id == sourceId);
         final rulesAsync = ref.watch(rulesProvider(sourceId));
@@ -42,20 +45,27 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Rules', style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 6),
-              const Text('Turn matching source events into phone alarms.'),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: sourceId,
-                decoration: const InputDecoration(labelText: 'Source'),
-                items: [
-                  for (final item in items)
-                    DropdownMenuItem(value: item.id, child: Text(item.name)),
-                ],
-                onChanged: (value) => setState(() => _selectedSourceId = value),
+              Text(
+                'Alarm setup',
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
+              const Text('Choose times, active days, and alarm spacing.'),
+              if (widget.sourceId == null) ...[
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: sourceId,
+                  decoration: const InputDecoration(labelText: 'Source'),
+                  items: [
+                    for (final item in items)
+                      DropdownMenuItem(value: item.id, child: Text(item.name)),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _selectedSourceId = value),
+                ),
+                const SizedBox(height: 12),
+              ] else
+                const SizedBox(height: 12),
               Expanded(
                 child: ListView(
                   children: [
@@ -82,7 +92,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                 child: FilledButton.icon(
                   onPressed: () => _editRule(source),
                   icon: const Icon(Icons.add),
-                  label: const Text('Add rule'),
+                  label: const Text('Add alarm setup'),
                 ),
               ),
             ],
@@ -104,21 +114,41 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
       await ref.read(syncCoordinatorProvider).syncNow();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Rule saved and alarms synced.')),
+          const SnackBar(content: Text('Alarm setup saved and synced.')),
         );
       }
     } on Object catch (error) {
-      if (mounted) _showError('Rule saved, but alarm sync failed: $error');
+      if (mounted) _showError('Alarm setup saved, but sync failed: $error');
     }
   }
 
   Future<void> _deleteRule(Rule rule) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete alarm setup?'),
+        content: Text('Delete "${rule.label}" and its scheduled alarms?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     try {
       await ref.read(appRepositoryProvider).deleteRule(rule.id);
       ref.invalidate(previewProvider(rule.sourceId));
       await ref.read(syncCoordinatorProvider).syncNow();
     } on Object catch (error) {
-      if (mounted) _showError('Could not remove rule or sync alarms: $error');
+      if (mounted) {
+        _showError('Could not delete alarm setup or sync alarms: $error');
+      }
     }
   }
 
@@ -147,7 +177,7 @@ class _RulesList extends StatelessWidget {
   Widget build(BuildContext context) => rules.when(
     loading: () => const LinearProgressIndicator(),
     error: (error, _) =>
-        _ErrorView(message: 'Rules could not be loaded: $error'),
+        _ErrorView(message: 'Alarm setups could not be loaded: $error'),
     data: (items) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -155,13 +185,13 @@ class _RulesList extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Rules for ${source.name}',
+                'Alarm setups for ${source.name}',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
             IconButton(
               onPressed: onAdd,
-              tooltip: 'Add rule',
+              tooltip: 'Add alarm setup',
               icon: const Icon(Icons.add_circle_outline),
             ),
           ],
@@ -169,7 +199,7 @@ class _RulesList extends StatelessWidget {
         if (items.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('No rules yet. Add one to preview alarms.'),
+            child: Text('No alarms configured yet. Add one to get started.'),
           ),
         for (final rule in items)
           Card(
@@ -179,10 +209,10 @@ class _RulesList extends StatelessWidget {
                 '${rule.titleFilter?.isNotEmpty == true ? rule.titleFilter : 'All events'}'
                 ' · ${_weekdaySummary(rule.daysOfWeek)}'
                 ' · ${_offsetSummary(rule.offsetMinutes)}'
-                '${rule.reminderCount > 1 ? ' · ${rule.reminderCount} alarms' : ''}',
+                '${rule.reminderCount > 1 ? ' · ${rule.reminderCount} alarms every ${_intervalSummary(rule)}' : ''}',
               ),
               leading: Icon(
-                rule.enabled ? Icons.rule : Icons.rule_folder_outlined,
+                rule.enabled ? Icons.alarm : Icons.alarm_off,
               ),
               onTap: () => onEdit(rule),
               trailing: PopupMenuButton<String>(
@@ -218,7 +248,9 @@ class _PreviewList extends StatelessWidget {
     data: (alarms) => alarms.isEmpty
         ? const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('No alarms in the next 7 days. Add or adjust a rule.'),
+            child: Text(
+              'No alarms in the next 7 days. Add or adjust an alarm setup.',
+            ),
           )
         : Column(
             children: [
@@ -253,7 +285,9 @@ class _RuleDialogState extends State<_RuleDialog> {
   late final TextEditingController _reminderCount;
   late final TextEditingController _reminderInterval;
   late final TextEditingController _label;
+  late ReminderIntervalUnit _reminderIntervalUnit;
   late Set<int> _days;
+  String? _daysError;
 
   static const _weekdayNames = [
     'Mon',
@@ -277,11 +311,21 @@ class _RuleDialogState extends State<_RuleDialog> {
     _reminderCount = TextEditingController(
       text: rule?.reminderCount.toString() ?? '1',
     );
+    final intervalSeconds = rule?.reminderIntervalSeconds ?? 60;
+    _reminderIntervalUnit = intervalSeconds >= 3600 &&
+            intervalSeconds % 3600 == 0
+        ? ReminderIntervalUnit.hours
+        : intervalSeconds == 0 ||
+              (intervalSeconds >= 60 && intervalSeconds % 60 == 0)
+        ? ReminderIntervalUnit.minutes
+        : ReminderIntervalUnit.seconds;
     _reminderInterval = TextEditingController(
-      text: rule?.reminderIntervalMinutes.toString() ?? '1',
+      text: (intervalSeconds ~/ _reminderIntervalUnit.secondsPerUnit).toString(),
     );
     _label = TextEditingController(text: rule?.label ?? '');
-    _days = {...?rule?.daysOfWeek};
+    _days = rule == null || rule.daysOfWeek.isEmpty
+        ? {1, 2, 3, 4, 5, 6, 7}
+        : {...rule.daysOfWeek};
   }
 
   @override
@@ -297,7 +341,9 @@ class _RuleDialogState extends State<_RuleDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.existing == null ? 'New rule' : 'Edit rule'),
+    title: Text(
+      widget.existing == null ? 'New alarm setup' : 'Edit alarm setup',
+    ),
     content: SizedBox(
       width: 440,
       child: Form(
@@ -310,15 +356,15 @@ class _RuleDialogState extends State<_RuleDialog> {
               TextFormField(
                 controller: _filter,
                 decoration: const InputDecoration(
-                  labelText: 'Event title contains (optional)',
-                  hintText: 'Fajr',
+                  labelText: 'Time or event name',
+                  hintText: '08:30',
                 ),
               ),
               TextFormField(
                 controller: _nextN,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                  labelText: 'Next N matching events (blank for all)',
+                  labelText: 'Apply to next N events (blank for all)',
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) return null;
@@ -357,16 +403,33 @@ class _RuleDialogState extends State<_RuleDialog> {
                 controller: _reminderInterval,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                  labelText: 'Minutes between alarms',
+                  labelText: 'Gap between alarms',
                 ),
                 validator: (value) {
                   final interval = int.tryParse(value ?? '');
                   final count = int.tryParse(_reminderCount.text);
                   return interval == null ||
                           interval < 0 ||
-                          (count != null && count > 1 && interval == 0)
+                          (count != null &&
+                              count > 1 &&
+                              interval *
+                                      _reminderIntervalUnit.secondsPerUnit ==
+                                  0)
                       ? 'Use a positive interval for multiple alarms.'
                       : null;
+                },
+              ),
+              DropdownButtonFormField<ReminderIntervalUnit>(
+                initialValue: _reminderIntervalUnit,
+                decoration: const InputDecoration(labelText: 'Gap unit'),
+                items: [
+                  for (final unit in ReminderIntervalUnit.values)
+                    DropdownMenuItem(value: unit, child: Text(unit.label)),
+                ],
+                onChanged: (unit) {
+                  if (unit != null) {
+                    setState(() => _reminderIntervalUnit = unit);
+                  }
                 },
               ),
               TextFormField(
@@ -397,6 +460,14 @@ class _RuleDialogState extends State<_RuleDialog> {
                     ),
                 ],
               ),
+              if (_daysError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _daysError!,
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ),
               const SizedBox(height: 12),
               const Text('Sound: device default'),
             ],
@@ -409,12 +480,16 @@ class _RuleDialogState extends State<_RuleDialog> {
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      FilledButton(onPressed: _save, child: const Text('Save rule')),
+      FilledButton(onPressed: _save, child: const Text('Save alarm setup')),
     ],
   );
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
+    if (_days.isEmpty) {
+      setState(() => _daysError = 'Select at least one active day.');
+      return;
+    }
     final label = _label.text.trim();
     Navigator.pop(
       context,
@@ -428,13 +503,29 @@ class _RuleDialogState extends State<_RuleDialog> {
             : int.parse(_nextN.text.trim()),
         offsetMinutes: int.parse(_offset.text.trim()),
         reminderCount: int.parse(_reminderCount.text.trim()),
-        reminderIntervalMinutes: int.parse(_reminderInterval.text.trim()),
+        reminderIntervalSeconds:
+            int.parse(_reminderInterval.text.trim()) *
+            _reminderIntervalUnit.secondsPerUnit,
         label: label,
         sound: 'default',
         enabled: widget.existing?.enabled ?? true,
       ),
     );
   }
+}
+
+String _intervalSummary(Rule rule) {
+  for (final unit in [
+    ReminderIntervalUnit.hours,
+    ReminderIntervalUnit.minutes,
+    ReminderIntervalUnit.seconds,
+  ]) {
+    if (rule.reminderIntervalSeconds % unit.secondsPerUnit == 0) {
+      final value = rule.reminderIntervalSeconds ~/ unit.secondsPerUnit;
+      return '$value ${unit.label.toLowerCase()}';
+    }
+  }
+  return '${rule.reminderIntervalSeconds} seconds';
 }
 
 class _EmptyRules extends StatelessWidget {

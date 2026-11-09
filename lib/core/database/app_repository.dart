@@ -36,22 +36,27 @@ class AppRepository implements SyncStatusStore {
   Future<void> saveSource(Source source) async {
     await _database
         .into(_database.sourceEntries)
-        .insertOnConflictUpdate(
-          SourceEntriesCompanion.insert(
-            id: source.id,
-            name: source.name,
-            type: source.type.name,
-            timeZone: source.timeZone,
-            city: Value(source.city),
-            country: Value(source.country),
-            websiteUrl: Value(source.websiteUrl),
-            websiteKeyword: Value(source.websiteKeyword),
-            latitude: Value(source.latitude),
-            longitude: Value(source.longitude),
-            calculationMethod: source.calculationMethod,
-            manualAdjustmentsJson: jsonEncode(source.manualAdjustments),
-          ),
-        );
+        .insertOnConflictUpdate(_sourceCompanion(source));
+  }
+
+  Future<void> saveSourceWithRules(
+    Source source,
+    Iterable<domain.Rule> rules,
+  ) async {
+    final alarmRules = rules.toList(growable: false);
+    if (alarmRules.any((rule) => rule.sourceId != source.id)) {
+      throw ArgumentError('Every alarm must belong to the saved source.');
+    }
+    await _database.transaction(() async {
+      await _database
+          .into(_database.sourceEntries)
+          .insertOnConflictUpdate(_sourceCompanion(source));
+      for (final rule in alarmRules) {
+        await _database
+            .into(_database.ruleEntries)
+            .insertOnConflictUpdate(_ruleCompanion(rule));
+      }
+    });
   }
 
   Future<void> updateSourceTimeZone(String sourceId, String timeZone) async {
@@ -92,21 +97,7 @@ class AppRepository implements SyncStatusStore {
   Future<void> saveRule(domain.Rule rule) async {
     await _database
         .into(_database.ruleEntries)
-        .insertOnConflictUpdate(
-          RuleEntriesCompanion.insert(
-            id: rule.id,
-            sourceId: rule.sourceId,
-            titleFilter: Value(rule.titleFilter),
-            daysOfWeekJson: jsonEncode(rule.daysOfWeek.toList()..sort()),
-            nextNEvents: Value(rule.nextNEvents),
-            offsetMinutes: rule.offsetMinutes,
-            reminderCount: Value(rule.reminderCount),
-            reminderIntervalMinutes: Value(rule.reminderIntervalMinutes),
-            label: rule.label,
-            sound: rule.sound,
-            enabled: rule.enabled,
-          ),
-        );
+        .insertOnConflictUpdate(_ruleCompanion(rule));
   }
 
   Future<List<TimeEvent>> getImportedEvents({
@@ -282,7 +273,7 @@ class AppRepository implements SyncStatusStore {
     nextNEvents: row.nextNEvents,
     offsetMinutes: row.offsetMinutes,
     reminderCount: row.reminderCount,
-    reminderIntervalMinutes: row.reminderIntervalMinutes,
+    reminderIntervalSeconds: row.reminderIntervalSeconds,
     label: row.label,
     sound: row.sound,
     enabled: row.enabled,
@@ -313,4 +304,36 @@ class AppRepository implements SyncStatusStore {
     label: alarm.label,
     sound: alarm.sound,
   );
+
+  SourceEntriesCompanion _sourceCompanion(Source source) =>
+      SourceEntriesCompanion.insert(
+        id: source.id,
+        name: source.name,
+        type: source.type.name,
+        timeZone: source.timeZone,
+        city: Value(source.city),
+        country: Value(source.country),
+        websiteUrl: Value(source.websiteUrl),
+        websiteKeyword: Value(source.websiteKeyword),
+        latitude: Value(source.latitude),
+        longitude: Value(source.longitude),
+        calculationMethod: source.calculationMethod,
+        manualAdjustmentsJson: jsonEncode(source.manualAdjustments),
+      );
+
+  RuleEntriesCompanion _ruleCompanion(domain.Rule rule) =>
+      RuleEntriesCompanion.insert(
+        id: rule.id,
+        sourceId: rule.sourceId,
+        titleFilter: Value(rule.titleFilter),
+        daysOfWeekJson: jsonEncode(rule.daysOfWeek.toList()..sort()),
+        nextNEvents: Value(rule.nextNEvents),
+        offsetMinutes: rule.offsetMinutes,
+        reminderCount: Value(rule.reminderCount),
+        reminderIntervalMinutes: Value(rule.reminderIntervalMinutes),
+        reminderIntervalSeconds: Value(rule.reminderIntervalSeconds),
+        label: rule.label,
+        sound: rule.sound,
+        enabled: rule.enabled,
+      );
 }

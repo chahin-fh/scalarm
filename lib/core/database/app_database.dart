@@ -31,6 +31,8 @@ class RuleEntries extends Table {
   IntColumn get reminderCount => integer().withDefault(const Constant(1))();
   IntColumn get reminderIntervalMinutes =>
       integer().withDefault(const Constant(0))();
+  IntColumn get reminderIntervalSeconds =>
+      integer().withDefault(const Constant(0))();
   TextColumn get label => text()();
   TextColumn get sound => text()();
   BoolColumn get enabled => boolean()();
@@ -93,7 +95,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -107,6 +109,13 @@ class AppDatabase extends _$AppDatabase {
       if (from < 3) {
         await m.addColumn(sourceEntries, sourceEntries.websiteUrl);
         await m.addColumn(sourceEntries, sourceEntries.websiteKeyword);
+      }
+      if (from < 4) {
+        await m.addColumn(ruleEntries, ruleEntries.reminderIntervalSeconds);
+        await customStatement(
+          'UPDATE rule_entries '
+          'SET reminder_interval_seconds = reminder_interval_minutes * 60',
+        );
       }
     },
   );

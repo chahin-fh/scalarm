@@ -4,6 +4,8 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/providers.dart';
+import '../../rules/domain/rule.dart';
+import '../../rules/presentation/rules_screen.dart';
 import '../domain/source.dart';
 
 class SourcesScreen extends ConsumerWidget {
@@ -49,10 +51,24 @@ class SourcesScreen extends ConsumerWidget {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => const _AddAladhanDialog(),
-                    ),
+                    onPressed: () async {
+                      final saved = await showDialog<bool>(
+                        context: context,
+                        builder: (_) => const _AddAladhanDialog(),
+                      );
+                      if (saved == true && context.mounted) {
+                        try {
+                          await ref.read(syncCoordinatorProvider).syncNow();
+                        } on Object catch (error) {
+                          if (context.mounted) {
+                            _showSourceMessage(
+                              context,
+                              'Source saved, but alarms could not be refreshed: $error',
+                            );
+                          }
+                        }
+                      }
+                    },
                     icon: const Icon(Icons.add),
                     label: const Text('Add Aladhan source'),
                   ),
@@ -61,10 +77,24 @@ class SourcesScreen extends ConsumerWidget {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => _AddWebsiteDialog(timeZone: timeZone),
-                    ),
+                    onPressed: () async {
+                      final saved = await showDialog<bool>(
+                        context: context,
+                        builder: (_) => _AddWebsiteDialog(timeZone: timeZone),
+                      );
+                      if (saved == true && context.mounted) {
+                        try {
+                          await ref.read(syncCoordinatorProvider).syncNow();
+                        } on Object catch (error) {
+                          if (context.mounted) {
+                            _showSourceMessage(
+                              context,
+                              'Source and alarms saved, but sync failed: $error',
+                            );
+                          }
+                        }
+                      }
+                    },
                     icon: const Icon(Icons.language),
                     label: const Text('Add website source'),
                   ),
@@ -86,20 +116,20 @@ class _EmptySources extends StatelessWidget {
     child: Padding(
       padding: EdgeInsets.all(24),
       child: Text(
-        'No sources yet.\nAdd an Aladhan or website source to start creating alarms.',
+        'No sources yet.\nAdd an Aladhan or website source to set up alarms.',
         textAlign: TextAlign.center,
       ),
     ),
   );
 }
 
-class _SourceCard extends StatelessWidget {
+class _SourceCard extends ConsumerWidget {
   const _SourceCard({required this.source});
 
   final Source source;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final location = switch (source.type) {
       SourceType.sharedText => 'Imported text',
       SourceType.website => source.websiteUrl ?? 'Website',
@@ -115,18 +145,99 @@ class _SourceCard extends StatelessWidget {
         subtitle: Text(switch (source.type) {
           SourceType.aladhan =>
             '$location\n${source.timeZone} · method ${source.calculationMethod}',
-          SourceType.website =>
-            '${source.websiteKeyword} · ${source.timeZone}\n$location',
+          SourceType.website => '${source.timeZone}\n$location',
           _ => '$location\n${source.timeZone}',
         }),
         isThreeLine: true,
+        trailing: PopupMenuButton<String>(
+          onSelected: (action) async {
+            switch (action) {
+              case 'alarms':
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: Text('Alarms · ${source.name}')),
+                      body: RulesScreen(sourceId: source.id),
+                    ),
+                  ),
+                );
+              case 'edit':
+                final saved = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => source.type == SourceType.website
+                      ? _EditWebsiteDialog(source: source)
+                      : source.type == SourceType.aladhan
+                      ? _AddAladhanDialog(existing: source)
+                      : _EditBasicSourceDialog(source: source),
+                );
+                if (saved == true && context.mounted) {
+                  try {
+                    await ref.read(syncCoordinatorProvider).syncNow();
+                  } on Object catch (error) {
+                    if (context.mounted) {
+                      _showSourceMessage(
+                        context,
+                        'Source saved, but alarms could not be refreshed: $error',
+                      );
+                    }
+                  }
+                }
+              case 'delete':
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Delete source?'),
+                    content: Text(
+                      'This also deletes all alarm setups for ${source.name}.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Delete'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed == true && context.mounted) {
+                  try {
+                    await ref
+                        .read(appRepositoryProvider)
+                        .deleteSource(source.id);
+                    await ref.read(syncCoordinatorProvider).syncNow();
+                  } on Object catch (error) {
+                    if (context.mounted) {
+                      _showSourceMessage(
+                        context,
+                        'Could not delete source or refresh alarms: $error',
+                      );
+                    }
+                  }
+                }
+            }
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'alarms', child: Text('Manage alarms')),
+            PopupMenuItem(value: 'edit', child: Text('Edit source')),
+            PopupMenuItem(value: 'delete', child: Text('Delete source')),
+          ],
+        ),
       ),
     );
   }
 }
 
+void _showSourceMessage(BuildContext context, String message) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+}
+
 class _AddAladhanDialog extends ConsumerStatefulWidget {
-  const _AddAladhanDialog();
+  const _AddAladhanDialog({this.existing});
+
+  final Source? existing;
 
   @override
   ConsumerState<_AddAladhanDialog> createState() => _AddAladhanDialogState();
@@ -134,21 +245,28 @@ class _AddAladhanDialog extends ConsumerStatefulWidget {
 
 class _AddAladhanDialogState extends ConsumerState<_AddAladhanDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _city = TextEditingController(text: 'London');
-  final _country = TextEditingController(text: 'United Kingdom');
-  final _latitude = TextEditingController();
-  final _longitude = TextEditingController();
-  final _adjustments = {
-    'Fajr': TextEditingController(text: '0'),
-    'Dhuhr': TextEditingController(text: '0'),
-    'Asr': TextEditingController(text: '0'),
-    'Maghrib': TextEditingController(text: '0'),
-    'Isha': TextEditingController(text: '0'),
+  late final _name = TextEditingController(text: widget.existing?.name ?? '');
+  late final _city = TextEditingController(
+    text: widget.existing?.city ?? 'London',
+  );
+  late final _country = TextEditingController(
+    text: widget.existing?.country ?? 'United Kingdom',
+  );
+  late final _latitude = TextEditingController(
+    text: widget.existing?.latitude?.toString() ?? '',
+  );
+  late final _longitude = TextEditingController(
+    text: widget.existing?.longitude?.toString() ?? '',
+  );
+  late final _adjustments = {
+    for (final name in ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'])
+      name: TextEditingController(
+        text: (widget.existing?.manualAdjustments[name] ?? 0).toString(),
+      ),
   };
-  bool _useCoordinates = false;
+  late bool _useCoordinates = widget.existing?.latitude != null;
   bool _saving = false;
-  int _method = 3;
+  late int _method = widget.existing?.calculationMethod ?? 3;
 
   @override
   void dispose() {
@@ -165,7 +283,7 @@ class _AddAladhanDialogState extends ConsumerState<_AddAladhanDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Add Aladhan source'),
+    title: Text(widget.existing == null ? 'Add Aladhan source' : 'Edit source'),
     content: SizedBox(
       width: 440,
       child: Form(
@@ -305,12 +423,12 @@ class _AddAladhanDialogState extends ConsumerState<_AddAladhanDialog> {
     final city = _useCoordinates ? null : _city.text.trim();
     final country = _useCoordinates ? null : _country.text.trim();
     final source = Source(
-      id: const Uuid().v4(),
+      id: widget.existing?.id ?? const Uuid().v4(),
       name: _name.text.trim().isEmpty
           ? (_useCoordinates ? 'Aladhan location' : city!)
           : _name.text.trim(),
       type: SourceType.aladhan,
-      timeZone: 'UTC',
+      timeZone: widget.existing?.timeZone ?? 'UTC',
       city: city,
       country: country,
       latitude: _useCoordinates ? double.parse(_latitude.text.trim()) : null,
@@ -325,7 +443,7 @@ class _AddAladhanDialogState extends ConsumerState<_AddAladhanDialog> {
     setState(() => _saving = true);
     try {
       await ref.read(appRepositoryProvider).saveSource(source);
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context, true);
     } on Object catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -348,20 +466,38 @@ class _AddWebsiteDialog extends ConsumerStatefulWidget {
 }
 
 class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
+  static const _weekdayNames = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _url = TextEditingController();
-  final _keyword = TextEditingController();
+  final _alarmCount = TextEditingController(text: '1');
+  final _alarmGap = TextEditingController(text: '10');
+  ReminderIntervalUnit _alarmGapUnit = ReminderIntervalUnit.minutes;
   late final TextEditingController _timeZone = TextEditingController(
     text: widget.timeZone,
   );
+  List<String>? _availableTimes;
+  Set<String> _selectedTimes = {};
+  final Set<int> _days = {1, 2, 3, 4, 5, 6, 7};
+  bool _scanning = false;
   bool _saving = false;
+  String? _scanError;
 
   @override
   void dispose() {
     _name.dispose();
     _url.dispose();
-    _keyword.dispose();
+    _alarmCount.dispose();
+    _alarmGap.dispose();
     _timeZone.dispose();
     super.dispose();
   }
@@ -376,13 +512,13 @@ class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextFormField(
                 controller: _name,
-                decoration: const InputDecoration(labelText: 'Source name'),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Enter a name.'
-                    : null,
+                decoration: const InputDecoration(
+                  labelText: 'Source name (optional)',
+                ),
               ),
               TextFormField(
                 controller: _url,
@@ -394,15 +530,6 @@ class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
                 validator: _validateUrl,
               ),
               TextFormField(
-                controller: _keyword,
-                decoration: const InputDecoration(
-                  labelText: 'Keyword in the div',
-                ),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Enter the keyword to find.'
-                    : null,
-              ),
-              TextFormField(
                 controller: _timeZone,
                 decoration: const InputDecoration(
                   labelText: 'Time zone (IANA)',
@@ -410,6 +537,112 @@ class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
                 ),
                 validator: _validateTimeZone,
               ),
+              if (_availableTimes != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Choose times for alarms',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                for (final time in _availableTimes!)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(time),
+                    value: _selectedTimes.contains(time),
+                    onChanged: (selected) => setState(() {
+                      if (selected == true) {
+                        _selectedTimes.add(time);
+                      } else {
+                        _selectedTimes.remove(time);
+                      }
+                    }),
+                  ),
+                TextFormField(
+                  controller: _alarmCount,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Number of alarms per selected time',
+                  ),
+                  validator: (value) {
+                    if (_availableTimes == null) return null;
+                    final count = int.tryParse(value ?? '');
+                    return count == null || count < 1
+                        ? 'Enter a positive whole number.'
+                        : null;
+                  },
+                ),
+                TextFormField(
+                  controller: _alarmGap,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Gap between alarms',
+                  ),
+                  validator: (value) {
+                    if (_availableTimes == null) return null;
+                    final gap = int.tryParse(value ?? '');
+                    final count = int.tryParse(_alarmCount.text);
+                    return gap == null ||
+                            gap < 0 ||
+                            (count != null &&
+                                count > 1 &&
+                                gap * _alarmGapUnit.secondsPerUnit == 0)
+                        ? 'Use a positive gap for multiple alarms.'
+                        : null;
+                  },
+                ),
+                DropdownButtonFormField<ReminderIntervalUnit>(
+                  initialValue: _alarmGapUnit,
+                  decoration: const InputDecoration(labelText: 'Gap unit'),
+                  items: [
+                    for (final unit in ReminderIntervalUnit.values)
+                      DropdownMenuItem(value: unit, child: Text(unit.label)),
+                  ],
+                  onChanged: (unit) {
+                    if (unit != null) setState(() => _alarmGapUnit = unit);
+                  },
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Active days',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (var index = 0; index < _weekdayNames.length; index++)
+                      FilterChip(
+                        label: Text(_weekdayNames[index]),
+                        selected: _days.contains(index + 1),
+                        onSelected: (selected) => setState(() {
+                          if (selected) {
+                            _days.add(index + 1);
+                          } else {
+                            _days.remove(index + 1);
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+                if (_scanError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _scanError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+              ] else if (_scanError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _scanError!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -417,17 +650,26 @@ class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
     ),
     actions: [
       TextButton(
-        onPressed: _saving ? null : () => Navigator.pop(context),
+        onPressed: _scanning || _saving ? null : () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
+      if (_availableTimes != null)
+        TextButton(
+          onPressed: _scanning || _saving ? null : _scan,
+          child: const Text('Rescan'),
+        ),
       FilledButton(
-        onPressed: _saving ? null : _save,
-        child: _saving
+        onPressed: _scanning || _saving
+            ? null
+            : _availableTimes == null
+            ? _scan
+            : _save,
+        child: _scanning || _saving
             ? const SizedBox.square(
                 dimension: 18,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : const Text('Save source'),
+            : Text(_availableTimes == null ? 'Scan website' : 'Create alarms'),
       ),
     ],
   );
@@ -453,22 +695,280 @@ class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
     return null;
   }
 
+  Future<void> _scan() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _scanning = true;
+      _scanError = null;
+    });
+    try {
+      final times = await ref
+          .read(websiteTimeSourceProvider)
+          .discoverTimes(url: _url.text.trim());
+      if (!mounted) return;
+      setState(() {
+        _availableTimes = times;
+        _selectedTimes = times.toSet();
+      });
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() => _scanError = 'Could not scan this page: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_selectedTimes.isEmpty) {
+      setState(() => _scanError = 'Select at least one time.');
+      return;
+    }
+    if (_days.isEmpty) {
+      setState(() => _scanError = 'Select at least one active day.');
+      return;
+    }
+
     final uri = Uri.parse(_url.text.trim());
     final source = Source(
       id: const Uuid().v4(),
-      name: _name.text.trim(),
+      name: _name.text.trim().isEmpty ? uri.host : _name.text.trim(),
       type: SourceType.website,
       timeZone: _timeZone.text.trim(),
       websiteUrl: uri.toString(),
-      websiteKeyword: _keyword.text.trim(),
+    );
+    final count = int.parse(_alarmCount.text.trim());
+    final gap = int.parse(_alarmGap.text.trim()) * _alarmGapUnit.secondsPerUnit;
+    final rules = _selectedTimes.map(
+      (time) => Rule(
+        id: const Uuid().v4(),
+        sourceId: source.id,
+        titleFilter: time,
+        daysOfWeek: _days,
+        offsetMinutes: 0,
+        reminderCount: count,
+        reminderIntervalSeconds: gap,
+        label: time,
+      ),
     );
 
     setState(() => _saving = true);
     try {
+      await ref.read(appRepositoryProvider).saveSourceWithRules(source, rules);
+      if (mounted) Navigator.pop(context, true);
+    } on Object catch (error) {
+      if (mounted) setState(() => _scanError = 'Could not save source: $error');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+}
+
+class _EditWebsiteDialog extends ConsumerStatefulWidget {
+  const _EditWebsiteDialog({required this.source});
+
+  final Source source;
+
+  @override
+  ConsumerState<_EditWebsiteDialog> createState() => _EditWebsiteDialogState();
+}
+
+class _EditWebsiteDialogState extends ConsumerState<_EditWebsiteDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.source.name);
+  late final _url = TextEditingController(text: widget.source.websiteUrl);
+  late final _timeZone = TextEditingController(text: widget.source.timeZone);
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _url.dispose();
+    _timeZone.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Edit source'),
+    content: SizedBox(
+      width: 440,
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _name,
+              decoration: const InputDecoration(labelText: 'Source name'),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter a name.'
+                  : null,
+            ),
+            TextFormField(
+              controller: _url,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(labelText: 'Website URL'),
+              validator: (value) {
+                final uri = Uri.tryParse(value?.trim() ?? '');
+                return uri == null ||
+                        !uri.hasAuthority ||
+                        uri.host.isEmpty ||
+                        uri.scheme != 'https' ||
+                        uri.userInfo.isNotEmpty
+                    ? 'Enter a valid HTTPS URL.'
+                    : null;
+              },
+            ),
+            TextFormField(
+              controller: _timeZone,
+              decoration: const InputDecoration(labelText: 'Time zone (IANA)'),
+              validator: (value) =>
+                  value == null ||
+                      !tz.timeZoneDatabase.locations.containsKey(value.trim())
+                  ? 'Enter a valid IANA time zone.'
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: _saving
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Text('Save source'),
+      ),
+    ],
+  );
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final source = Source(
+      id: widget.source.id,
+      name: _name.text.trim(),
+      type: SourceType.website,
+      timeZone: _timeZone.text.trim(),
+      websiteUrl: Uri.parse(_url.text.trim()).toString(),
+      websiteKeyword: widget.source.websiteKeyword,
+    );
+    setState(() => _saving = true);
+    try {
       await ref.read(appRepositoryProvider).saveSource(source);
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context, true);
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save source: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+}
+
+class _EditBasicSourceDialog extends ConsumerStatefulWidget {
+  const _EditBasicSourceDialog({required this.source});
+
+  final Source source;
+
+  @override
+  ConsumerState<_EditBasicSourceDialog> createState() =>
+      _EditBasicSourceDialogState();
+}
+
+class _EditBasicSourceDialogState
+    extends ConsumerState<_EditBasicSourceDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.source.name);
+  late final _timeZone = TextEditingController(text: widget.source.timeZone);
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _timeZone.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Edit source'),
+    content: SizedBox(
+      width: 440,
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _name,
+              decoration: const InputDecoration(labelText: 'Source name'),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter a name.'
+                  : null,
+            ),
+            TextFormField(
+              controller: _timeZone,
+              decoration: const InputDecoration(labelText: 'Time zone (IANA)'),
+              validator: (value) =>
+                  value == null ||
+                      !tz.timeZoneDatabase.locations.containsKey(value.trim())
+                  ? 'Enter a valid IANA time zone.'
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: _saving
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Text('Save source'),
+      ),
+    ],
+  );
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final old = widget.source;
+    final source = Source(
+      id: old.id,
+      name: _name.text.trim(),
+      type: old.type,
+      timeZone: _timeZone.text.trim(),
+      city: old.city,
+      country: old.country,
+      websiteUrl: old.websiteUrl,
+      websiteKeyword: old.websiteKeyword,
+      latitude: old.latitude,
+      longitude: old.longitude,
+      calculationMethod: old.calculationMethod,
+      manualAdjustments: old.manualAdjustments,
+    );
+    setState(() => _saving = true);
+    try {
+      await ref.read(appRepositoryProvider).saveSource(source);
+      if (mounted) Navigator.pop(context, true);
     } on Object catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

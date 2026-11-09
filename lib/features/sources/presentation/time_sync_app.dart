@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../alarms/presentation/alarms_screen.dart';
-import '../../rules/presentation/rules_screen.dart';
 import 'sources_screen.dart';
 
 class TimeSyncApp extends StatelessWidget {
@@ -60,7 +59,6 @@ class _TimeSyncShellState extends State<_TimeSyncShell> {
       index: _selectedIndex,
       children: [
         SourcesScreen(timeZone: _timeZone),
-        const RulesScreen(),
         const AlarmsScreen(),
       ],
     ),
@@ -72,11 +70,6 @@ class _TimeSyncShellState extends State<_TimeSyncShell> {
           icon: Icon(Icons.source_outlined),
           selectedIcon: Icon(Icons.source),
           label: 'Sources',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.rule_outlined),
-          selectedIcon: Icon(Icons.rule),
-          label: 'Rules',
         ),
         NavigationDestination(
           icon: Icon(Icons.alarm_outlined),

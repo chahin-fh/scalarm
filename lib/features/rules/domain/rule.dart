@@ -8,10 +8,13 @@ class Rule {
     this.titleFilter,
     this.nextNEvents,
     this.reminderCount = 1,
-    this.reminderIntervalMinutes = 0,
+    int reminderIntervalMinutes = 0,
+    int? reminderIntervalSeconds,
     this.sound = 'default',
     this.enabled = true,
-  }) : daysOfWeek = Set.unmodifiable(daysOfWeek) {
+  }) : reminderIntervalSeconds =
+           reminderIntervalSeconds ?? reminderIntervalMinutes * 60,
+       daysOfWeek = Set.unmodifiable(daysOfWeek) {
     if (this.daysOfWeek.any(
       (day) => day < DateTime.monday || day > DateTime.sunday,
     )) {
@@ -35,11 +38,11 @@ class Rule {
         'Must be positive.',
       );
     }
-    if (reminderIntervalMinutes < 0 ||
-        (reminderCount > 1 && reminderIntervalMinutes == 0)) {
+    if (this.reminderIntervalSeconds < 0 ||
+        (reminderCount > 1 && this.reminderIntervalSeconds == 0)) {
       throw ArgumentError.value(
-        reminderIntervalMinutes,
-        'reminderIntervalMinutes',
+        this.reminderIntervalSeconds,
+        'reminderIntervalSeconds',
         'Must be positive when multiple reminders are enabled.',
       );
     }
@@ -52,8 +55,20 @@ class Rule {
   final int? nextNEvents;
   final int offsetMinutes;
   final int reminderCount;
-  final int reminderIntervalMinutes;
+  final int reminderIntervalSeconds;
+  int get reminderIntervalMinutes => reminderIntervalSeconds ~/ 60;
   final String label;
   final String sound;
   final bool enabled;
+}
+
+enum ReminderIntervalUnit {
+  seconds(1, 'Seconds'),
+  minutes(60, 'Minutes'),
+  hours(3600, 'Hours');
+
+  const ReminderIntervalUnit(this.secondsPerUnit, this.label);
+
+  final int secondsPerUnit;
+  final String label;
 }

@@ -74,9 +74,9 @@ class SyncCoordinator {
 
       final offsets = sourceRules.expand(
         (rule) => [
-          rule.offsetMinutes,
-          rule.offsetMinutes +
-              (rule.reminderCount - 1) * rule.reminderIntervalMinutes,
+          rule.offsetMinutes * 60,
+          rule.offsetMinutes * 60 +
+              (rule.reminderCount - 1) * rule.reminderIntervalSeconds,
         ],
       );
       final minOffset = offsets.reduce(
@@ -87,10 +87,10 @@ class SyncCoordinator {
       );
       final sourceEvents = await timeSource.getEvents(
         source: source,
-        startAtUtc: nowUtc.subtract(Duration(minutes: maxOffset)),
+        startAtUtc: nowUtc.subtract(Duration(seconds: maxOffset)),
         endAtUtc: nowUtc
             .add(alarmWindow)
-            .subtract(Duration(minutes: minOffset)),
+            .subtract(Duration(seconds: minOffset)),
       );
       if (sourceEvents.isNotEmpty &&
           source.timeZone != sourceEvents.first.sourceTimeZone) {

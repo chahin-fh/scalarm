@@ -824,6 +824,18 @@ class $RuleEntriesTable extends RuleEntries
         requiredDuringInsert: false,
         defaultValue: const Constant(0),
       );
+  static const VerificationMeta _reminderIntervalSecondsMeta =
+      const VerificationMeta('reminderIntervalSeconds');
+  @override
+  late final GeneratedColumn<int> reminderIntervalSeconds =
+      GeneratedColumn<int>(
+        'reminder_interval_seconds',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      );
   static const VerificationMeta _labelMeta = const VerificationMeta('label');
   @override
   late final GeneratedColumn<String> label = GeneratedColumn<String>(
@@ -866,6 +878,7 @@ class $RuleEntriesTable extends RuleEntries
     offsetMinutes,
     reminderCount,
     reminderIntervalMinutes,
+    reminderIntervalSeconds,
     label,
     sound,
     enabled,
@@ -953,6 +966,15 @@ class $RuleEntriesTable extends RuleEntries
         ),
       );
     }
+    if (data.containsKey('reminder_interval_seconds')) {
+      context.handle(
+        _reminderIntervalSecondsMeta,
+        reminderIntervalSeconds.isAcceptableOrUnknown(
+          data['reminder_interval_seconds']!,
+          _reminderIntervalSecondsMeta,
+        ),
+      );
+    }
     if (data.containsKey('label')) {
       context.handle(
         _labelMeta,
@@ -1018,6 +1040,10 @@ class $RuleEntriesTable extends RuleEntries
         DriftSqlType.int,
         data['${effectivePrefix}reminder_interval_minutes'],
       )!,
+      reminderIntervalSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_interval_seconds'],
+      )!,
       label: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}label'],
@@ -1048,6 +1074,7 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
   final int offsetMinutes;
   final int reminderCount;
   final int reminderIntervalMinutes;
+  final int reminderIntervalSeconds;
   final String label;
   final String sound;
   final bool enabled;
@@ -1060,6 +1087,7 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
     required this.offsetMinutes,
     required this.reminderCount,
     required this.reminderIntervalMinutes,
+    required this.reminderIntervalSeconds,
     required this.label,
     required this.sound,
     required this.enabled,
@@ -1079,6 +1107,7 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
     map['offset_minutes'] = Variable<int>(offsetMinutes);
     map['reminder_count'] = Variable<int>(reminderCount);
     map['reminder_interval_minutes'] = Variable<int>(reminderIntervalMinutes);
+    map['reminder_interval_seconds'] = Variable<int>(reminderIntervalSeconds);
     map['label'] = Variable<String>(label);
     map['sound'] = Variable<String>(sound);
     map['enabled'] = Variable<bool>(enabled);
@@ -1099,6 +1128,7 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
       offsetMinutes: Value(offsetMinutes),
       reminderCount: Value(reminderCount),
       reminderIntervalMinutes: Value(reminderIntervalMinutes),
+      reminderIntervalSeconds: Value(reminderIntervalSeconds),
       label: Value(label),
       sound: Value(sound),
       enabled: Value(enabled),
@@ -1121,6 +1151,9 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
       reminderIntervalMinutes: serializer.fromJson<int>(
         json['reminderIntervalMinutes'],
       ),
+      reminderIntervalSeconds: serializer.fromJson<int>(
+        json['reminderIntervalSeconds'],
+      ),
       label: serializer.fromJson<String>(json['label']),
       sound: serializer.fromJson<String>(json['sound']),
       enabled: serializer.fromJson<bool>(json['enabled']),
@@ -1140,6 +1173,9 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
       'reminderIntervalMinutes': serializer.toJson<int>(
         reminderIntervalMinutes,
       ),
+      'reminderIntervalSeconds': serializer.toJson<int>(
+        reminderIntervalSeconds,
+      ),
       'label': serializer.toJson<String>(label),
       'sound': serializer.toJson<String>(sound),
       'enabled': serializer.toJson<bool>(enabled),
@@ -1155,6 +1191,7 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
     int? offsetMinutes,
     int? reminderCount,
     int? reminderIntervalMinutes,
+    int? reminderIntervalSeconds,
     String? label,
     String? sound,
     bool? enabled,
@@ -1168,6 +1205,8 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
     reminderCount: reminderCount ?? this.reminderCount,
     reminderIntervalMinutes:
         reminderIntervalMinutes ?? this.reminderIntervalMinutes,
+    reminderIntervalSeconds:
+        reminderIntervalSeconds ?? this.reminderIntervalSeconds,
     label: label ?? this.label,
     sound: sound ?? this.sound,
     enabled: enabled ?? this.enabled,
@@ -1194,6 +1233,9 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
       reminderIntervalMinutes: data.reminderIntervalMinutes.present
           ? data.reminderIntervalMinutes.value
           : this.reminderIntervalMinutes,
+      reminderIntervalSeconds: data.reminderIntervalSeconds.present
+          ? data.reminderIntervalSeconds.value
+          : this.reminderIntervalSeconds,
       label: data.label.present ? data.label.value : this.label,
       sound: data.sound.present ? data.sound.value : this.sound,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
@@ -1211,6 +1253,7 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
           ..write('offsetMinutes: $offsetMinutes, ')
           ..write('reminderCount: $reminderCount, ')
           ..write('reminderIntervalMinutes: $reminderIntervalMinutes, ')
+          ..write('reminderIntervalSeconds: $reminderIntervalSeconds, ')
           ..write('label: $label, ')
           ..write('sound: $sound, ')
           ..write('enabled: $enabled')
@@ -1228,6 +1271,7 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
     offsetMinutes,
     reminderCount,
     reminderIntervalMinutes,
+    reminderIntervalSeconds,
     label,
     sound,
     enabled,
@@ -1244,6 +1288,7 @@ class RuleEntry extends DataClass implements Insertable<RuleEntry> {
           other.offsetMinutes == this.offsetMinutes &&
           other.reminderCount == this.reminderCount &&
           other.reminderIntervalMinutes == this.reminderIntervalMinutes &&
+          other.reminderIntervalSeconds == this.reminderIntervalSeconds &&
           other.label == this.label &&
           other.sound == this.sound &&
           other.enabled == this.enabled);
@@ -1258,6 +1303,7 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
   final Value<int> offsetMinutes;
   final Value<int> reminderCount;
   final Value<int> reminderIntervalMinutes;
+  final Value<int> reminderIntervalSeconds;
   final Value<String> label;
   final Value<String> sound;
   final Value<bool> enabled;
@@ -1271,6 +1317,7 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
     this.offsetMinutes = const Value.absent(),
     this.reminderCount = const Value.absent(),
     this.reminderIntervalMinutes = const Value.absent(),
+    this.reminderIntervalSeconds = const Value.absent(),
     this.label = const Value.absent(),
     this.sound = const Value.absent(),
     this.enabled = const Value.absent(),
@@ -1285,6 +1332,7 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
     required int offsetMinutes,
     this.reminderCount = const Value.absent(),
     this.reminderIntervalMinutes = const Value.absent(),
+    this.reminderIntervalSeconds = const Value.absent(),
     required String label,
     required String sound,
     required bool enabled,
@@ -1305,6 +1353,7 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
     Expression<int>? offsetMinutes,
     Expression<int>? reminderCount,
     Expression<int>? reminderIntervalMinutes,
+    Expression<int>? reminderIntervalSeconds,
     Expression<String>? label,
     Expression<String>? sound,
     Expression<bool>? enabled,
@@ -1320,6 +1369,8 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
       if (reminderCount != null) 'reminder_count': reminderCount,
       if (reminderIntervalMinutes != null)
         'reminder_interval_minutes': reminderIntervalMinutes,
+      if (reminderIntervalSeconds != null)
+        'reminder_interval_seconds': reminderIntervalSeconds,
       if (label != null) 'label': label,
       if (sound != null) 'sound': sound,
       if (enabled != null) 'enabled': enabled,
@@ -1336,6 +1387,7 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
     Value<int>? offsetMinutes,
     Value<int>? reminderCount,
     Value<int>? reminderIntervalMinutes,
+    Value<int>? reminderIntervalSeconds,
     Value<String>? label,
     Value<String>? sound,
     Value<bool>? enabled,
@@ -1351,6 +1403,8 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
       reminderCount: reminderCount ?? this.reminderCount,
       reminderIntervalMinutes:
           reminderIntervalMinutes ?? this.reminderIntervalMinutes,
+      reminderIntervalSeconds:
+          reminderIntervalSeconds ?? this.reminderIntervalSeconds,
       label: label ?? this.label,
       sound: sound ?? this.sound,
       enabled: enabled ?? this.enabled,
@@ -1387,6 +1441,11 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
         reminderIntervalMinutes.value,
       );
     }
+    if (reminderIntervalSeconds.present) {
+      map['reminder_interval_seconds'] = Variable<int>(
+        reminderIntervalSeconds.value,
+      );
+    }
     if (label.present) {
       map['label'] = Variable<String>(label.value);
     }
@@ -1413,6 +1472,7 @@ class RuleEntriesCompanion extends UpdateCompanion<RuleEntry> {
           ..write('offsetMinutes: $offsetMinutes, ')
           ..write('reminderCount: $reminderCount, ')
           ..write('reminderIntervalMinutes: $reminderIntervalMinutes, ')
+          ..write('reminderIntervalSeconds: $reminderIntervalSeconds, ')
           ..write('label: $label, ')
           ..write('sound: $sound, ')
           ..write('enabled: $enabled, ')
@@ -3215,6 +3275,7 @@ typedef $$RuleEntriesTableCreateCompanionBuilder =
       required int offsetMinutes,
       Value<int> reminderCount,
       Value<int> reminderIntervalMinutes,
+      Value<int> reminderIntervalSeconds,
       required String label,
       required String sound,
       required bool enabled,
@@ -3230,6 +3291,7 @@ typedef $$RuleEntriesTableUpdateCompanionBuilder =
       Value<int> offsetMinutes,
       Value<int> reminderCount,
       Value<int> reminderIntervalMinutes,
+      Value<int> reminderIntervalSeconds,
       Value<String> label,
       Value<String> sound,
       Value<bool> enabled,
@@ -3282,6 +3344,11 @@ class $$RuleEntriesTableFilterComposer
 
   ColumnFilters<int> get reminderIntervalMinutes => $composableBuilder(
     column: $table.reminderIntervalMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderIntervalSeconds => $composableBuilder(
+    column: $table.reminderIntervalSeconds,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3350,6 +3417,11 @@ class $$RuleEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get reminderIntervalSeconds => $composableBuilder(
+    column: $table.reminderIntervalSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get label => $composableBuilder(
     column: $table.label,
     builder: (column) => ColumnOrderings(column),
@@ -3411,6 +3483,11 @@ class $$RuleEntriesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get reminderIntervalSeconds => $composableBuilder(
+    column: $table.reminderIntervalSeconds,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get label =>
       $composableBuilder(column: $table.label, builder: (column) => column);
 
@@ -3460,6 +3537,7 @@ class $$RuleEntriesTableTableManager
                 Value<int> offsetMinutes = const Value.absent(),
                 Value<int> reminderCount = const Value.absent(),
                 Value<int> reminderIntervalMinutes = const Value.absent(),
+                Value<int> reminderIntervalSeconds = const Value.absent(),
                 Value<String> label = const Value.absent(),
                 Value<String> sound = const Value.absent(),
                 Value<bool> enabled = const Value.absent(),
@@ -3473,6 +3551,7 @@ class $$RuleEntriesTableTableManager
                 offsetMinutes: offsetMinutes,
                 reminderCount: reminderCount,
                 reminderIntervalMinutes: reminderIntervalMinutes,
+                reminderIntervalSeconds: reminderIntervalSeconds,
                 label: label,
                 sound: sound,
                 enabled: enabled,
@@ -3488,6 +3567,7 @@ class $$RuleEntriesTableTableManager
                 required int offsetMinutes,
                 Value<int> reminderCount = const Value.absent(),
                 Value<int> reminderIntervalMinutes = const Value.absent(),
+                Value<int> reminderIntervalSeconds = const Value.absent(),
                 required String label,
                 required String sound,
                 required bool enabled,
@@ -3501,6 +3581,7 @@ class $$RuleEntriesTableTableManager
                 offsetMinutes: offsetMinutes,
                 reminderCount: reminderCount,
                 reminderIntervalMinutes: reminderIntervalMinutes,
+                reminderIntervalSeconds: reminderIntervalSeconds,
                 label: label,
                 sound: sound,
                 enabled: enabled,
