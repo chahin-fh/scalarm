@@ -59,6 +59,57 @@ class AppRepository implements SyncStatusStore {
     });
   }
 
+  Future<void> applyWebsiteScan({
+    required String sourceId,
+    required List<String> discoveredTimes,
+    required Iterable<domain.Rule> updatedRules,
+    required Iterable<String> removedRuleIds,
+  }) async {
+    final rules = updatedRules.toList(growable: false);
+    final removedIds = removedRuleIds.toList(growable: false);
+    if (rules.any((rule) => rule.sourceId != sourceId)) {
+      throw ArgumentError('Every updated rule must belong to the source.');
+    }
+    await _database.transaction(() async {
+      final updatedSource =
+          await (_database.update(
+            _database.sourceEntries,
+          )..where((row) => row.id.equals(sourceId))).write(
+            SourceEntriesCompanion(
+              websiteTimesJson: Value(jsonEncode(discoveredTimes)),
+            ),
+          );
+      if (updatedSource == 0) {
+        throw StateError('Website source $sourceId was not found.');
+      }
+      for (final rule in rules) {
+        await _database
+            .into(_database.ruleEntries)
+            .insertOnConflictUpdate(_ruleCompanion(rule));
+      }
+      if (removedIds.isNotEmpty) {
+        await (_database.delete(
+          _database.ruleEntries,
+        )..where((row) => row.id.isIn(removedIds))).go();
+      }
+    });
+  }
+
+  Future<void> markWebsiteScanCompleted(
+    String sourceId,
+    String localDateKey,
+  ) async {
+    final updated =
+        await (_database.update(
+          _database.sourceEntries,
+        )..where((row) => row.id.equals(sourceId))).write(
+          SourceEntriesCompanion(websiteLastScanDateKey: Value(localDateKey)),
+        );
+    if (updated == 0) {
+      throw StateError('Website source $sourceId was not found.');
+    }
+  }
+
   Future<void> updateSourceTimeZone(String sourceId, String timeZone) async {
     await (_database.update(_database.sourceEntries)
           ..where((row) => row.id.equals(sourceId)))
@@ -257,6 +308,11 @@ class AppRepository implements SyncStatusStore {
     country: row.country,
     websiteUrl: row.websiteUrl,
     websiteKeyword: row.websiteKeyword,
+    autoScanEnabled: row.websiteAutoScanEnabled,
+    autoScanHour: row.websiteAutoScanHour,
+    autoScanMinute: row.websiteAutoScanMinute,
+    websiteTimes: (jsonDecode(row.websiteTimesJson) as List).cast<String>(),
+    websiteLastScanDateKey: row.websiteLastScanDateKey,
     latitude: row.latitude,
     longitude: row.longitude,
     calculationMethod: row.calculationMethod,
@@ -315,6 +371,11 @@ class AppRepository implements SyncStatusStore {
         country: Value(source.country),
         websiteUrl: Value(source.websiteUrl),
         websiteKeyword: Value(source.websiteKeyword),
+        websiteAutoScanEnabled: Value(source.autoScanEnabled),
+        websiteAutoScanHour: Value(source.autoScanHour),
+        websiteAutoScanMinute: Value(source.autoScanMinute),
+        websiteTimesJson: Value(jsonEncode(source.websiteTimes)),
+        websiteLastScanDateKey: Value(source.websiteLastScanDateKey),
         latitude: Value(source.latitude),
         longitude: Value(source.longitude),
         calculationMethod: source.calculationMethod,

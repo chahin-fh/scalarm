@@ -6,12 +6,12 @@ import 'package:flutter/services.dart';
 import '../../alarms/presentation/alarms_screen.dart';
 import 'sources_screen.dart';
 
-class TimeSyncApp extends StatelessWidget {
-  const TimeSyncApp({super.key});
+class ScalarmApp extends StatelessWidget {
+  const ScalarmApp({super.key});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'TimeSync',
+    title: 'scalarm',
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(
         seedColor: const Color(0xff136b61),
@@ -19,20 +19,20 @@ class TimeSyncApp extends StatelessWidget {
       ),
       useMaterial3: true,
     ),
-    home: const _TimeSyncShell(),
+    home: const _ScalarmShell(),
   );
 }
 
-class _TimeSyncShell extends StatefulWidget {
-  const _TimeSyncShell();
+class _ScalarmShell extends StatefulWidget {
+  const _ScalarmShell();
 
   @override
-  State<_TimeSyncShell> createState() => _TimeSyncShellState();
+  State<_ScalarmShell> createState() => _ScalarmShellState();
 }
 
-class _TimeSyncShellState extends State<_TimeSyncShell> {
+class _ScalarmShellState extends State<_ScalarmShell> {
   static const _deviceChannel = MethodChannel(
-    'com.timesync.timesync/device_timezone',
+    'com.scalarm.scalarm/device_timezone',
   );
 
   int _selectedIndex = 0;
@@ -54,7 +54,7 @@ class _TimeSyncShellState extends State<_TimeSyncShell> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('TimeSync')),
+    appBar: AppBar(title: const Text('scalarm')),
     body: IndexedStack(
       index: _selectedIndex,
       children: [

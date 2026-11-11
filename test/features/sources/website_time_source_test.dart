@@ -4,8 +4,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as timezone_data;
 
-import 'package:timesync/features/sources/data/website_time_source.dart';
-import 'package:timesync/features/sources/domain/source.dart';
+import 'package:scalarm/features/sources/data/website_time_source.dart';
+import 'package:scalarm/features/sources/domain/source.dart';
 
 void main() {
   setUpAll(timezone_data.initializeTimeZones);

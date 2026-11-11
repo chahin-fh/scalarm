@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as timezone_data;
 
-import 'package:timesync/features/rules/domain/rule.dart';
-import 'package:timesync/features/rules/domain/rules_engine.dart';
-import 'package:timesync/features/sources/domain/time_event.dart';
+import 'package:scalarm/features/rules/domain/rule.dart';
+import 'package:scalarm/features/rules/domain/rules_engine.dart';
+import 'package:scalarm/features/sources/domain/time_event.dart';
 
 void main() {
   setUpAll(timezone_data.initializeTimeZones);
@@ -171,6 +171,41 @@ void main() {
     );
 
     expect(alarms.map((alarm) => alarm.eventId), ['selected-time']);
+  });
+
+  test('keeps the website alarm ID when a selected time changes', () {
+    final previous = engine.generate(
+      events: [
+        TimeEvent(
+          id: 'website:2026-03-29:08:00',
+          title: '08:00',
+          sourceId: 'source',
+          startAtUtc: DateTime.utc(2026, 3, 29, 8),
+          sourceTimeZone: 'Europe/London',
+          stableAlarmKey: 'website:2026-03-29',
+        ),
+      ],
+      rules: [rule(id: 'selected-time', titleFilter: '08:00')],
+      nowUtc: now,
+    );
+    final updated = engine.generate(
+      events: [
+        TimeEvent(
+          id: 'website:2026-03-29:08:30',
+          title: '08:30',
+          sourceId: 'source',
+          startAtUtc: DateTime.utc(2026, 3, 29, 8, 30),
+          sourceTimeZone: 'Europe/London',
+          stableAlarmKey: 'website:2026-03-29',
+        ),
+      ],
+      rules: [rule(id: 'selected-time', titleFilter: '08:30')],
+      nowUtc: now,
+    );
+
+    expect(updated.single.id, previous.single.id);
+    expect(updated.single.eventId, isNot(previous.single.eventId));
+    expect(updated.single.scheduledAtUtc, DateTime.utc(2026, 3, 29, 8, 30));
   });
 
   test('ignores events from other sources and disabled rules', () {

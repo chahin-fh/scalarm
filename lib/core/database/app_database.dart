@@ -12,6 +12,14 @@ class SourceEntries extends Table {
   TextColumn get country => text().nullable()();
   TextColumn get websiteUrl => text().nullable()();
   TextColumn get websiteKeyword => text().nullable()();
+  BoolColumn get websiteAutoScanEnabled =>
+      boolean().withDefault(const Constant(false))();
+  IntColumn get websiteAutoScanHour =>
+      integer().withDefault(const Constant(9))();
+  IntColumn get websiteAutoScanMinute =>
+      integer().withDefault(const Constant(0))();
+  TextColumn get websiteTimesJson => text().withDefault(const Constant('[]'))();
+  TextColumn get websiteLastScanDateKey => text().nullable()();
   RealColumn get latitude => real().nullable()();
   RealColumn get longitude => real().nullable()();
   IntColumn get calculationMethod => integer()();
@@ -90,12 +98,12 @@ class SyncMetadataEntries extends Table {
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(driftDatabase(name: 'timesync'));
+  AppDatabase() : super(driftDatabase(name: 'scalarm'));
 
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -116,6 +124,13 @@ class AppDatabase extends _$AppDatabase {
           'UPDATE rule_entries '
           'SET reminder_interval_seconds = reminder_interval_minutes * 60',
         );
+      }
+      if (from < 5) {
+        await m.addColumn(sourceEntries, sourceEntries.websiteAutoScanEnabled);
+        await m.addColumn(sourceEntries, sourceEntries.websiteAutoScanHour);
+        await m.addColumn(sourceEntries, sourceEntries.websiteAutoScanMinute);
+        await m.addColumn(sourceEntries, sourceEntries.websiteTimesJson);
+        await m.addColumn(sourceEntries, sourceEntries.websiteLastScanDateKey);
       }
     },
   );

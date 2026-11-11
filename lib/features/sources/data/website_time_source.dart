@@ -99,6 +99,7 @@ class WebsiteTimeSource implements TimeSource {
             sourceId: source.id,
             startAtUtc: instant,
             sourceTimeZone: source.timeZone,
+            stableAlarmKey: '${source.id}:$dateKey',
           ),
         );
       }
@@ -115,11 +116,7 @@ class WebsiteTimeSource implements TimeSource {
         uri.host.isEmpty ||
         uri.scheme != 'https' ||
         uri.userInfo.isNotEmpty) {
-      throw ArgumentError.value(
-        url,
-        'url',
-        'Must be an HTTPS URL.',
-      );
+      throw ArgumentError.value(url, 'url', 'Must be an HTTPS URL.');
     }
 
     final response = await _dio.get<String>(

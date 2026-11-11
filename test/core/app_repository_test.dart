@@ -1,13 +1,13 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:timesync/core/database/app_database.dart';
-import 'package:timesync/core/database/app_repository.dart';
-import 'package:timesync/features/alarms/domain/scheduled_alarm.dart';
-import 'package:timesync/features/alarms/domain/sync_record.dart';
-import 'package:timesync/features/rules/domain/rule.dart';
-import 'package:timesync/features/sources/domain/source.dart';
-import 'package:timesync/features/sources/domain/time_event.dart';
+import 'package:scalarm/core/database/app_database.dart';
+import 'package:scalarm/core/database/app_repository.dart';
+import 'package:scalarm/features/alarms/domain/scheduled_alarm.dart';
+import 'package:scalarm/features/alarms/domain/sync_record.dart';
+import 'package:scalarm/features/rules/domain/rule.dart';
+import 'package:scalarm/features/sources/domain/source.dart';
+import 'package:scalarm/features/sources/domain/time_event.dart';
 
 void main() {
   late AppDatabase database;
@@ -71,6 +71,29 @@ void main() {
     expect(restored.websiteUrl, source.websiteUrl);
     expect(restored.websiteKeyword, source.websiteKeyword);
     expect(restored.timeZone, 'Africa/Tunis');
+  });
+
+  test('persists website auto-scan settings and discovered times', () async {
+    final source = Source(
+      id: 'website-auto-scan',
+      name: 'Opening time',
+      type: SourceType.website,
+      timeZone: 'Africa/Tunis',
+      websiteUrl: 'https://example.com/times',
+      autoScanEnabled: true,
+      autoScanHour: 7,
+      autoScanMinute: 45,
+      websiteTimes: const ['07:00', '19:00'],
+    );
+
+    await repository.saveSource(source);
+
+    final restored = await repository.getSource(source.id);
+    expect(restored!.autoScanEnabled, isTrue);
+    expect(restored.autoScanHour, 7);
+    expect(restored.autoScanMinute, 45);
+    expect(restored.websiteTimes, ['07:00', '19:00']);
+    expect(restored.websiteLastScanDateKey, isNull);
   });
 
   test(

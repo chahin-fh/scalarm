@@ -55,8 +55,18 @@ class RulesEngine {
       final limited = rule.nextNEvents == null
           ? candidates
           : candidates.take(rule.nextNEvents!);
+      final identityOccurrences = <String, int>{};
 
       for (final event in limited) {
+        final identity = event.stableAlarmKey ?? event.id;
+        final occurrence = identityOccurrences.update(
+          identity,
+          (count) => count + 1,
+          ifAbsent: () => 0,
+        );
+        final stableEventKey = occurrence == 0
+            ? identity
+            : '$identity:$occurrence';
         for (var index = 0; index < rule.reminderCount; index++) {
           final scheduledAt = event.startAtUtc.add(
             Duration(
@@ -72,8 +82,8 @@ class RulesEngine {
           result.add(
             DesiredAlarm(
               id: rule.reminderCount == 1
-                  ? '${rule.id}:${event.id}'
-                  : '${rule.id}:${event.id}:$index',
+                  ? '${rule.id}:$stableEventKey'
+                  : '${rule.id}:$stableEventKey:$index',
               eventId: event.id,
               ruleId: rule.id,
               scheduledAtUtc: scheduledAt,

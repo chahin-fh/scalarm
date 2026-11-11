@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = timesync
+PRODUCT_NAME = scalarm
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.timesync.timesync
+PRODUCT_BUNDLE_IDENTIFIER = com.scalarm.scalarm
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.timesync. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 com.scalarm. All rights reserved.

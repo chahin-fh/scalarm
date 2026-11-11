@@ -89,6 +89,66 @@ class $SourceEntriesTable extends SourceEntries
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _websiteAutoScanEnabledMeta =
+      const VerificationMeta('websiteAutoScanEnabled');
+  @override
+  late final GeneratedColumn<bool> websiteAutoScanEnabled =
+      GeneratedColumn<bool>(
+        'website_auto_scan_enabled',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("website_auto_scan_enabled" IN (0, 1))',
+        ),
+        defaultValue: const Constant(false),
+      );
+  static const VerificationMeta _websiteAutoScanHourMeta =
+      const VerificationMeta('websiteAutoScanHour');
+  @override
+  late final GeneratedColumn<int> websiteAutoScanHour = GeneratedColumn<int>(
+    'website_auto_scan_hour',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(9),
+  );
+  static const VerificationMeta _websiteAutoScanMinuteMeta =
+      const VerificationMeta('websiteAutoScanMinute');
+  @override
+  late final GeneratedColumn<int> websiteAutoScanMinute = GeneratedColumn<int>(
+    'website_auto_scan_minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _websiteTimesJsonMeta = const VerificationMeta(
+    'websiteTimesJson',
+  );
+  @override
+  late final GeneratedColumn<String> websiteTimesJson = GeneratedColumn<String>(
+    'website_times_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _websiteLastScanDateKeyMeta =
+      const VerificationMeta('websiteLastScanDateKey');
+  @override
+  late final GeneratedColumn<String> websiteLastScanDateKey =
+      GeneratedColumn<String>(
+        'website_last_scan_date_key',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _latitudeMeta = const VerificationMeta(
     'latitude',
   );
@@ -143,6 +203,11 @@ class $SourceEntriesTable extends SourceEntries
     country,
     websiteUrl,
     websiteKeyword,
+    websiteAutoScanEnabled,
+    websiteAutoScanHour,
+    websiteAutoScanMinute,
+    websiteTimesJson,
+    websiteLastScanDateKey,
     latitude,
     longitude,
     calculationMethod,
@@ -213,6 +278,51 @@ class $SourceEntriesTable extends SourceEntries
         websiteKeyword.isAcceptableOrUnknown(
           data['website_keyword']!,
           _websiteKeywordMeta,
+        ),
+      );
+    }
+    if (data.containsKey('website_auto_scan_enabled')) {
+      context.handle(
+        _websiteAutoScanEnabledMeta,
+        websiteAutoScanEnabled.isAcceptableOrUnknown(
+          data['website_auto_scan_enabled']!,
+          _websiteAutoScanEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('website_auto_scan_hour')) {
+      context.handle(
+        _websiteAutoScanHourMeta,
+        websiteAutoScanHour.isAcceptableOrUnknown(
+          data['website_auto_scan_hour']!,
+          _websiteAutoScanHourMeta,
+        ),
+      );
+    }
+    if (data.containsKey('website_auto_scan_minute')) {
+      context.handle(
+        _websiteAutoScanMinuteMeta,
+        websiteAutoScanMinute.isAcceptableOrUnknown(
+          data['website_auto_scan_minute']!,
+          _websiteAutoScanMinuteMeta,
+        ),
+      );
+    }
+    if (data.containsKey('website_times_json')) {
+      context.handle(
+        _websiteTimesJsonMeta,
+        websiteTimesJson.isAcceptableOrUnknown(
+          data['website_times_json']!,
+          _websiteTimesJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('website_last_scan_date_key')) {
+      context.handle(
+        _websiteLastScanDateKeyMeta,
+        websiteLastScanDateKey.isAcceptableOrUnknown(
+          data['website_last_scan_date_key']!,
+          _websiteLastScanDateKeyMeta,
         ),
       );
     }
@@ -291,6 +401,26 @@ class $SourceEntriesTable extends SourceEntries
         DriftSqlType.string,
         data['${effectivePrefix}website_keyword'],
       ),
+      websiteAutoScanEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}website_auto_scan_enabled'],
+      )!,
+      websiteAutoScanHour: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}website_auto_scan_hour'],
+      )!,
+      websiteAutoScanMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}website_auto_scan_minute'],
+      )!,
+      websiteTimesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}website_times_json'],
+      )!,
+      websiteLastScanDateKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}website_last_scan_date_key'],
+      ),
       latitude: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}latitude'],
@@ -325,6 +455,11 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
   final String? country;
   final String? websiteUrl;
   final String? websiteKeyword;
+  final bool websiteAutoScanEnabled;
+  final int websiteAutoScanHour;
+  final int websiteAutoScanMinute;
+  final String websiteTimesJson;
+  final String? websiteLastScanDateKey;
   final double? latitude;
   final double? longitude;
   final int calculationMethod;
@@ -338,6 +473,11 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
     this.country,
     this.websiteUrl,
     this.websiteKeyword,
+    required this.websiteAutoScanEnabled,
+    required this.websiteAutoScanHour,
+    required this.websiteAutoScanMinute,
+    required this.websiteTimesJson,
+    this.websiteLastScanDateKey,
     this.latitude,
     this.longitude,
     required this.calculationMethod,
@@ -361,6 +501,15 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
     }
     if (!nullToAbsent || websiteKeyword != null) {
       map['website_keyword'] = Variable<String>(websiteKeyword);
+    }
+    map['website_auto_scan_enabled'] = Variable<bool>(websiteAutoScanEnabled);
+    map['website_auto_scan_hour'] = Variable<int>(websiteAutoScanHour);
+    map['website_auto_scan_minute'] = Variable<int>(websiteAutoScanMinute);
+    map['website_times_json'] = Variable<String>(websiteTimesJson);
+    if (!nullToAbsent || websiteLastScanDateKey != null) {
+      map['website_last_scan_date_key'] = Variable<String>(
+        websiteLastScanDateKey,
+      );
     }
     if (!nullToAbsent || latitude != null) {
       map['latitude'] = Variable<double>(latitude);
@@ -389,6 +538,13 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
       websiteKeyword: websiteKeyword == null && nullToAbsent
           ? const Value.absent()
           : Value(websiteKeyword),
+      websiteAutoScanEnabled: Value(websiteAutoScanEnabled),
+      websiteAutoScanHour: Value(websiteAutoScanHour),
+      websiteAutoScanMinute: Value(websiteAutoScanMinute),
+      websiteTimesJson: Value(websiteTimesJson),
+      websiteLastScanDateKey: websiteLastScanDateKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(websiteLastScanDateKey),
       latitude: latitude == null && nullToAbsent
           ? const Value.absent()
           : Value(latitude),
@@ -414,6 +570,19 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
       country: serializer.fromJson<String?>(json['country']),
       websiteUrl: serializer.fromJson<String?>(json['websiteUrl']),
       websiteKeyword: serializer.fromJson<String?>(json['websiteKeyword']),
+      websiteAutoScanEnabled: serializer.fromJson<bool>(
+        json['websiteAutoScanEnabled'],
+      ),
+      websiteAutoScanHour: serializer.fromJson<int>(
+        json['websiteAutoScanHour'],
+      ),
+      websiteAutoScanMinute: serializer.fromJson<int>(
+        json['websiteAutoScanMinute'],
+      ),
+      websiteTimesJson: serializer.fromJson<String>(json['websiteTimesJson']),
+      websiteLastScanDateKey: serializer.fromJson<String?>(
+        json['websiteLastScanDateKey'],
+      ),
       latitude: serializer.fromJson<double?>(json['latitude']),
       longitude: serializer.fromJson<double?>(json['longitude']),
       calculationMethod: serializer.fromJson<int>(json['calculationMethod']),
@@ -434,6 +603,13 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
       'country': serializer.toJson<String?>(country),
       'websiteUrl': serializer.toJson<String?>(websiteUrl),
       'websiteKeyword': serializer.toJson<String?>(websiteKeyword),
+      'websiteAutoScanEnabled': serializer.toJson<bool>(websiteAutoScanEnabled),
+      'websiteAutoScanHour': serializer.toJson<int>(websiteAutoScanHour),
+      'websiteAutoScanMinute': serializer.toJson<int>(websiteAutoScanMinute),
+      'websiteTimesJson': serializer.toJson<String>(websiteTimesJson),
+      'websiteLastScanDateKey': serializer.toJson<String?>(
+        websiteLastScanDateKey,
+      ),
       'latitude': serializer.toJson<double?>(latitude),
       'longitude': serializer.toJson<double?>(longitude),
       'calculationMethod': serializer.toJson<int>(calculationMethod),
@@ -450,6 +626,11 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
     Value<String?> country = const Value.absent(),
     Value<String?> websiteUrl = const Value.absent(),
     Value<String?> websiteKeyword = const Value.absent(),
+    bool? websiteAutoScanEnabled,
+    int? websiteAutoScanHour,
+    int? websiteAutoScanMinute,
+    String? websiteTimesJson,
+    Value<String?> websiteLastScanDateKey = const Value.absent(),
     Value<double?> latitude = const Value.absent(),
     Value<double?> longitude = const Value.absent(),
     int? calculationMethod,
@@ -465,6 +646,14 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
     websiteKeyword: websiteKeyword.present
         ? websiteKeyword.value
         : this.websiteKeyword,
+    websiteAutoScanEnabled:
+        websiteAutoScanEnabled ?? this.websiteAutoScanEnabled,
+    websiteAutoScanHour: websiteAutoScanHour ?? this.websiteAutoScanHour,
+    websiteAutoScanMinute: websiteAutoScanMinute ?? this.websiteAutoScanMinute,
+    websiteTimesJson: websiteTimesJson ?? this.websiteTimesJson,
+    websiteLastScanDateKey: websiteLastScanDateKey.present
+        ? websiteLastScanDateKey.value
+        : this.websiteLastScanDateKey,
     latitude: latitude.present ? latitude.value : this.latitude,
     longitude: longitude.present ? longitude.value : this.longitude,
     calculationMethod: calculationMethod ?? this.calculationMethod,
@@ -484,6 +673,21 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
       websiteKeyword: data.websiteKeyword.present
           ? data.websiteKeyword.value
           : this.websiteKeyword,
+      websiteAutoScanEnabled: data.websiteAutoScanEnabled.present
+          ? data.websiteAutoScanEnabled.value
+          : this.websiteAutoScanEnabled,
+      websiteAutoScanHour: data.websiteAutoScanHour.present
+          ? data.websiteAutoScanHour.value
+          : this.websiteAutoScanHour,
+      websiteAutoScanMinute: data.websiteAutoScanMinute.present
+          ? data.websiteAutoScanMinute.value
+          : this.websiteAutoScanMinute,
+      websiteTimesJson: data.websiteTimesJson.present
+          ? data.websiteTimesJson.value
+          : this.websiteTimesJson,
+      websiteLastScanDateKey: data.websiteLastScanDateKey.present
+          ? data.websiteLastScanDateKey.value
+          : this.websiteLastScanDateKey,
       latitude: data.latitude.present ? data.latitude.value : this.latitude,
       longitude: data.longitude.present ? data.longitude.value : this.longitude,
       calculationMethod: data.calculationMethod.present
@@ -506,6 +710,11 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
           ..write('country: $country, ')
           ..write('websiteUrl: $websiteUrl, ')
           ..write('websiteKeyword: $websiteKeyword, ')
+          ..write('websiteAutoScanEnabled: $websiteAutoScanEnabled, ')
+          ..write('websiteAutoScanHour: $websiteAutoScanHour, ')
+          ..write('websiteAutoScanMinute: $websiteAutoScanMinute, ')
+          ..write('websiteTimesJson: $websiteTimesJson, ')
+          ..write('websiteLastScanDateKey: $websiteLastScanDateKey, ')
           ..write('latitude: $latitude, ')
           ..write('longitude: $longitude, ')
           ..write('calculationMethod: $calculationMethod, ')
@@ -524,6 +733,11 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
     country,
     websiteUrl,
     websiteKeyword,
+    websiteAutoScanEnabled,
+    websiteAutoScanHour,
+    websiteAutoScanMinute,
+    websiteTimesJson,
+    websiteLastScanDateKey,
     latitude,
     longitude,
     calculationMethod,
@@ -541,6 +755,11 @@ class SourceEntry extends DataClass implements Insertable<SourceEntry> {
           other.country == this.country &&
           other.websiteUrl == this.websiteUrl &&
           other.websiteKeyword == this.websiteKeyword &&
+          other.websiteAutoScanEnabled == this.websiteAutoScanEnabled &&
+          other.websiteAutoScanHour == this.websiteAutoScanHour &&
+          other.websiteAutoScanMinute == this.websiteAutoScanMinute &&
+          other.websiteTimesJson == this.websiteTimesJson &&
+          other.websiteLastScanDateKey == this.websiteLastScanDateKey &&
           other.latitude == this.latitude &&
           other.longitude == this.longitude &&
           other.calculationMethod == this.calculationMethod &&
@@ -556,6 +775,11 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
   final Value<String?> country;
   final Value<String?> websiteUrl;
   final Value<String?> websiteKeyword;
+  final Value<bool> websiteAutoScanEnabled;
+  final Value<int> websiteAutoScanHour;
+  final Value<int> websiteAutoScanMinute;
+  final Value<String> websiteTimesJson;
+  final Value<String?> websiteLastScanDateKey;
   final Value<double?> latitude;
   final Value<double?> longitude;
   final Value<int> calculationMethod;
@@ -570,6 +794,11 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
     this.country = const Value.absent(),
     this.websiteUrl = const Value.absent(),
     this.websiteKeyword = const Value.absent(),
+    this.websiteAutoScanEnabled = const Value.absent(),
+    this.websiteAutoScanHour = const Value.absent(),
+    this.websiteAutoScanMinute = const Value.absent(),
+    this.websiteTimesJson = const Value.absent(),
+    this.websiteLastScanDateKey = const Value.absent(),
     this.latitude = const Value.absent(),
     this.longitude = const Value.absent(),
     this.calculationMethod = const Value.absent(),
@@ -585,6 +814,11 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
     this.country = const Value.absent(),
     this.websiteUrl = const Value.absent(),
     this.websiteKeyword = const Value.absent(),
+    this.websiteAutoScanEnabled = const Value.absent(),
+    this.websiteAutoScanHour = const Value.absent(),
+    this.websiteAutoScanMinute = const Value.absent(),
+    this.websiteTimesJson = const Value.absent(),
+    this.websiteLastScanDateKey = const Value.absent(),
     this.latitude = const Value.absent(),
     this.longitude = const Value.absent(),
     required int calculationMethod,
@@ -605,6 +839,11 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
     Expression<String>? country,
     Expression<String>? websiteUrl,
     Expression<String>? websiteKeyword,
+    Expression<bool>? websiteAutoScanEnabled,
+    Expression<int>? websiteAutoScanHour,
+    Expression<int>? websiteAutoScanMinute,
+    Expression<String>? websiteTimesJson,
+    Expression<String>? websiteLastScanDateKey,
     Expression<double>? latitude,
     Expression<double>? longitude,
     Expression<int>? calculationMethod,
@@ -620,6 +859,15 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
       if (country != null) 'country': country,
       if (websiteUrl != null) 'website_url': websiteUrl,
       if (websiteKeyword != null) 'website_keyword': websiteKeyword,
+      if (websiteAutoScanEnabled != null)
+        'website_auto_scan_enabled': websiteAutoScanEnabled,
+      if (websiteAutoScanHour != null)
+        'website_auto_scan_hour': websiteAutoScanHour,
+      if (websiteAutoScanMinute != null)
+        'website_auto_scan_minute': websiteAutoScanMinute,
+      if (websiteTimesJson != null) 'website_times_json': websiteTimesJson,
+      if (websiteLastScanDateKey != null)
+        'website_last_scan_date_key': websiteLastScanDateKey,
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
       if (calculationMethod != null) 'calculation_method': calculationMethod,
@@ -638,6 +886,11 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
     Value<String?>? country,
     Value<String?>? websiteUrl,
     Value<String?>? websiteKeyword,
+    Value<bool>? websiteAutoScanEnabled,
+    Value<int>? websiteAutoScanHour,
+    Value<int>? websiteAutoScanMinute,
+    Value<String>? websiteTimesJson,
+    Value<String?>? websiteLastScanDateKey,
     Value<double?>? latitude,
     Value<double?>? longitude,
     Value<int>? calculationMethod,
@@ -653,6 +906,14 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
       country: country ?? this.country,
       websiteUrl: websiteUrl ?? this.websiteUrl,
       websiteKeyword: websiteKeyword ?? this.websiteKeyword,
+      websiteAutoScanEnabled:
+          websiteAutoScanEnabled ?? this.websiteAutoScanEnabled,
+      websiteAutoScanHour: websiteAutoScanHour ?? this.websiteAutoScanHour,
+      websiteAutoScanMinute:
+          websiteAutoScanMinute ?? this.websiteAutoScanMinute,
+      websiteTimesJson: websiteTimesJson ?? this.websiteTimesJson,
+      websiteLastScanDateKey:
+          websiteLastScanDateKey ?? this.websiteLastScanDateKey,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       calculationMethod: calculationMethod ?? this.calculationMethod,
@@ -689,6 +950,27 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
     if (websiteKeyword.present) {
       map['website_keyword'] = Variable<String>(websiteKeyword.value);
     }
+    if (websiteAutoScanEnabled.present) {
+      map['website_auto_scan_enabled'] = Variable<bool>(
+        websiteAutoScanEnabled.value,
+      );
+    }
+    if (websiteAutoScanHour.present) {
+      map['website_auto_scan_hour'] = Variable<int>(websiteAutoScanHour.value);
+    }
+    if (websiteAutoScanMinute.present) {
+      map['website_auto_scan_minute'] = Variable<int>(
+        websiteAutoScanMinute.value,
+      );
+    }
+    if (websiteTimesJson.present) {
+      map['website_times_json'] = Variable<String>(websiteTimesJson.value);
+    }
+    if (websiteLastScanDateKey.present) {
+      map['website_last_scan_date_key'] = Variable<String>(
+        websiteLastScanDateKey.value,
+      );
+    }
     if (latitude.present) {
       map['latitude'] = Variable<double>(latitude.value);
     }
@@ -720,6 +1002,11 @@ class SourceEntriesCompanion extends UpdateCompanion<SourceEntry> {
           ..write('country: $country, ')
           ..write('websiteUrl: $websiteUrl, ')
           ..write('websiteKeyword: $websiteKeyword, ')
+          ..write('websiteAutoScanEnabled: $websiteAutoScanEnabled, ')
+          ..write('websiteAutoScanHour: $websiteAutoScanHour, ')
+          ..write('websiteAutoScanMinute: $websiteAutoScanMinute, ')
+          ..write('websiteTimesJson: $websiteTimesJson, ')
+          ..write('websiteLastScanDateKey: $websiteLastScanDateKey, ')
           ..write('latitude: $latitude, ')
           ..write('longitude: $longitude, ')
           ..write('calculationMethod: $calculationMethod, ')
@@ -2925,6 +3212,11 @@ typedef $$SourceEntriesTableCreateCompanionBuilder =
       Value<String?> country,
       Value<String?> websiteUrl,
       Value<String?> websiteKeyword,
+      Value<bool> websiteAutoScanEnabled,
+      Value<int> websiteAutoScanHour,
+      Value<int> websiteAutoScanMinute,
+      Value<String> websiteTimesJson,
+      Value<String?> websiteLastScanDateKey,
       Value<double?> latitude,
       Value<double?> longitude,
       required int calculationMethod,
@@ -2941,6 +3233,11 @@ typedef $$SourceEntriesTableUpdateCompanionBuilder =
       Value<String?> country,
       Value<String?> websiteUrl,
       Value<String?> websiteKeyword,
+      Value<bool> websiteAutoScanEnabled,
+      Value<int> websiteAutoScanHour,
+      Value<int> websiteAutoScanMinute,
+      Value<String> websiteTimesJson,
+      Value<String?> websiteLastScanDateKey,
       Value<double?> latitude,
       Value<double?> longitude,
       Value<int> calculationMethod,
@@ -2994,6 +3291,31 @@ class $$SourceEntriesTableFilterComposer
 
   ColumnFilters<String> get websiteKeyword => $composableBuilder(
     column: $table.websiteKeyword,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get websiteAutoScanEnabled => $composableBuilder(
+    column: $table.websiteAutoScanEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get websiteAutoScanHour => $composableBuilder(
+    column: $table.websiteAutoScanHour,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get websiteAutoScanMinute => $composableBuilder(
+    column: $table.websiteAutoScanMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get websiteTimesJson => $composableBuilder(
+    column: $table.websiteTimesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get websiteLastScanDateKey => $composableBuilder(
+    column: $table.websiteLastScanDateKey,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3067,6 +3389,31 @@ class $$SourceEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get websiteAutoScanEnabled => $composableBuilder(
+    column: $table.websiteAutoScanEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get websiteAutoScanHour => $composableBuilder(
+    column: $table.websiteAutoScanHour,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get websiteAutoScanMinute => $composableBuilder(
+    column: $table.websiteAutoScanMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get websiteTimesJson => $composableBuilder(
+    column: $table.websiteTimesJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get websiteLastScanDateKey => $composableBuilder(
+    column: $table.websiteLastScanDateKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get latitude => $composableBuilder(
     column: $table.latitude,
     builder: (column) => ColumnOrderings(column),
@@ -3122,6 +3469,31 @@ class $$SourceEntriesTableAnnotationComposer
 
   GeneratedColumn<String> get websiteKeyword => $composableBuilder(
     column: $table.websiteKeyword,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get websiteAutoScanEnabled => $composableBuilder(
+    column: $table.websiteAutoScanEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get websiteAutoScanHour => $composableBuilder(
+    column: $table.websiteAutoScanHour,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get websiteAutoScanMinute => $composableBuilder(
+    column: $table.websiteAutoScanMinute,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get websiteTimesJson => $composableBuilder(
+    column: $table.websiteTimesJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get websiteLastScanDateKey => $composableBuilder(
+    column: $table.websiteLastScanDateKey,
     builder: (column) => column,
   );
 
@@ -3181,6 +3553,11 @@ class $$SourceEntriesTableTableManager
                 Value<String?> country = const Value.absent(),
                 Value<String?> websiteUrl = const Value.absent(),
                 Value<String?> websiteKeyword = const Value.absent(),
+                Value<bool> websiteAutoScanEnabled = const Value.absent(),
+                Value<int> websiteAutoScanHour = const Value.absent(),
+                Value<int> websiteAutoScanMinute = const Value.absent(),
+                Value<String> websiteTimesJson = const Value.absent(),
+                Value<String?> websiteLastScanDateKey = const Value.absent(),
                 Value<double?> latitude = const Value.absent(),
                 Value<double?> longitude = const Value.absent(),
                 Value<int> calculationMethod = const Value.absent(),
@@ -3195,6 +3572,11 @@ class $$SourceEntriesTableTableManager
                 country: country,
                 websiteUrl: websiteUrl,
                 websiteKeyword: websiteKeyword,
+                websiteAutoScanEnabled: websiteAutoScanEnabled,
+                websiteAutoScanHour: websiteAutoScanHour,
+                websiteAutoScanMinute: websiteAutoScanMinute,
+                websiteTimesJson: websiteTimesJson,
+                websiteLastScanDateKey: websiteLastScanDateKey,
                 latitude: latitude,
                 longitude: longitude,
                 calculationMethod: calculationMethod,
@@ -3211,6 +3593,11 @@ class $$SourceEntriesTableTableManager
                 Value<String?> country = const Value.absent(),
                 Value<String?> websiteUrl = const Value.absent(),
                 Value<String?> websiteKeyword = const Value.absent(),
+                Value<bool> websiteAutoScanEnabled = const Value.absent(),
+                Value<int> websiteAutoScanHour = const Value.absent(),
+                Value<int> websiteAutoScanMinute = const Value.absent(),
+                Value<String> websiteTimesJson = const Value.absent(),
+                Value<String?> websiteLastScanDateKey = const Value.absent(),
                 Value<double?> latitude = const Value.absent(),
                 Value<double?> longitude = const Value.absent(),
                 required int calculationMethod,
@@ -3225,6 +3612,11 @@ class $$SourceEntriesTableTableManager
                 country: country,
                 websiteUrl: websiteUrl,
                 websiteKeyword: websiteKeyword,
+                websiteAutoScanEnabled: websiteAutoScanEnabled,
+                websiteAutoScanHour: websiteAutoScanHour,
+                websiteAutoScanMinute: websiteAutoScanMinute,
+                websiteTimesJson: websiteTimesJson,
+                websiteLastScanDateKey: websiteLastScanDateKey,
                 latitude: latitude,
                 longitude: longitude,
                 calculationMethod: calculationMethod,

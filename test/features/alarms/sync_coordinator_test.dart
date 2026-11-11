@@ -1,20 +1,20 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:timesync/core/database/app_database.dart';
-import 'package:timesync/core/database/app_repository.dart';
-import 'package:timesync/features/alarms/domain/alarm_scheduler.dart';
-import 'package:timesync/features/alarms/domain/desired_alarm.dart';
-import 'package:timesync/features/alarms/domain/scheduled_alarm.dart';
-import 'package:timesync/features/alarms/domain/sync_coordinator.dart';
-import 'package:timesync/features/alarms/domain/sync_engine.dart';
-import 'package:timesync/features/rules/domain/rule.dart';
-import 'package:timesync/features/rules/domain/rules_engine.dart';
-import 'package:timesync/features/sources/data/aladhan_source.dart';
-import 'package:timesync/features/sources/data/app_time_source.dart';
-import 'package:timesync/features/sources/domain/source.dart';
-import 'package:timesync/features/sources/domain/time_event.dart';
-import 'package:timesync/features/sources/domain/time_source.dart';
+import 'package:scalarm/core/database/app_database.dart';
+import 'package:scalarm/core/database/app_repository.dart';
+import 'package:scalarm/features/alarms/domain/alarm_scheduler.dart';
+import 'package:scalarm/features/alarms/domain/desired_alarm.dart';
+import 'package:scalarm/features/alarms/domain/scheduled_alarm.dart';
+import 'package:scalarm/features/alarms/domain/sync_coordinator.dart';
+import 'package:scalarm/features/alarms/domain/sync_engine.dart';
+import 'package:scalarm/features/rules/domain/rule.dart';
+import 'package:scalarm/features/rules/domain/rules_engine.dart';
+import 'package:scalarm/features/sources/data/aladhan_source.dart';
+import 'package:scalarm/features/sources/data/app_time_source.dart';
+import 'package:scalarm/features/sources/domain/source.dart';
+import 'package:scalarm/features/sources/domain/time_event.dart';
+import 'package:scalarm/features/sources/domain/time_source.dart';
 
 void main() {
   final now = DateTime.utc(2026, 3, 28, 12);

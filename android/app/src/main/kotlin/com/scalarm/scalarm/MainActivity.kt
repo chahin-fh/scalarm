@@ -1,4 +1,4 @@
-package com.timesync.timesync
+package com.scalarm.scalarm
 
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -10,7 +10,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            "com.timesync.timesync/device_timezone",
+            "com.scalarm.scalarm/device_timezone",
         ).also { channel ->
             channel.setMethodCallHandler { call, result ->
                 if (call.method == "getTimeZone") {

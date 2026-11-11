@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timesync/core/permissions/alarm_permissions.dart';
-import 'package:timesync/core/providers.dart';
-import 'package:timesync/features/alarms/domain/scheduled_alarm.dart';
-import 'package:timesync/features/alarms/domain/sync_record.dart';
-import 'package:timesync/features/sources/domain/source.dart';
-import 'package:timesync/features/sources/presentation/time_sync_app.dart';
+import 'package:scalarm/core/permissions/alarm_permissions.dart';
+import 'package:scalarm/core/providers.dart';
+import 'package:scalarm/features/alarms/domain/scheduled_alarm.dart';
+import 'package:scalarm/features/alarms/domain/sync_record.dart';
+import 'package:scalarm/features/sources/domain/source.dart';
+import 'package:scalarm/features/sources/presentation/time_sync_app.dart';
 
 void main() {
   testWidgets('shows the two MVP navigation destinations', (tester) async {
@@ -26,12 +26,12 @@ void main() {
             ),
           ),
         ],
-        child: const TimeSyncApp(),
+        child: const ScalarmApp(),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('TimeSync'), findsOneWidget);
+    expect(find.text('scalarm'), findsOneWidget);
     expect(find.text('Sources'), findsOneWidget);
     expect(find.text('Rules'), findsNothing);
     expect(find.text('Alarms'), findsOneWidget);

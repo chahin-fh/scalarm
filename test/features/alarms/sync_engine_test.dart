@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:timesync/features/alarms/domain/alarm_scheduler.dart';
-import 'package:timesync/features/alarms/domain/desired_alarm.dart';
-import 'package:timesync/features/alarms/domain/scheduled_alarm.dart';
-import 'package:timesync/features/alarms/domain/sync_engine.dart';
-import 'package:timesync/features/alarms/domain/sync_record.dart';
-import 'package:timesync/features/alarms/domain/sync_status_store.dart';
+import 'package:scalarm/features/alarms/domain/alarm_scheduler.dart';
+import 'package:scalarm/features/alarms/domain/desired_alarm.dart';
+import 'package:scalarm/features/alarms/domain/scheduled_alarm.dart';
+import 'package:scalarm/features/alarms/domain/sync_engine.dart';
+import 'package:scalarm/features/alarms/domain/sync_record.dart';
+import 'package:scalarm/features/alarms/domain/sync_status_store.dart';
 
 void main() {
   final clock = DateTime.utc(2026, 3, 28, 12);

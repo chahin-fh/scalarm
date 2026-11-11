@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 
+import '../../../core/background/website_auto_scan_work.dart';
 import '../../../core/providers.dart';
 import '../../rules/domain/rule.dart';
 import '../../rules/presentation/rules_screen.dart';
@@ -26,7 +27,7 @@ class SourcesScreen extends ConsumerWidget {
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 6),
-          const Text('Choose where TimeSync gets its event times.'),
+          const Text('Choose where scalarm gets its event times.'),
           const SizedBox(height: 16),
           Expanded(
             child: sources.when(
@@ -207,6 +208,9 @@ class _SourceCard extends ConsumerWidget {
                     await ref
                         .read(appRepositoryProvider)
                         .deleteSource(source.id);
+                    await refreshWebsiteAutoScanWork(
+                      ref.read(appRepositoryProvider),
+                    );
                     await ref.read(syncCoordinatorProvider).syncNow();
                   } on Object catch (error) {
                     if (context.mounted) {
@@ -485,6 +489,8 @@ class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
   late final TextEditingController _timeZone = TextEditingController(
     text: widget.timeZone,
   );
+  bool _autoScanEnabled = false;
+  TimeOfDay _autoScanTime = const TimeOfDay(hour: 9, minute: 0);
   List<String>? _availableTimes;
   Set<String> _selectedTimes = {};
   final Set<int> _days = {1, 2, 3, 4, 5, 6, 7};
@@ -537,6 +543,23 @@ class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
                 ),
                 validator: _validateTimeZone,
               ),
+              if (websiteAutoScanSupported)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Automatically scan daily'),
+                  subtitle: const Text('Best-effort; Android may delay scans.'),
+                  value: _autoScanEnabled,
+                  onChanged: (enabled) =>
+                      setState(() => _autoScanEnabled = enabled),
+                ),
+              if (websiteAutoScanSupported && _autoScanEnabled)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Daily scan time'),
+                  subtitle: Text(_autoScanTime.format(context)),
+                  trailing: const Icon(Icons.schedule),
+                  onTap: _pickAutoScanTime,
+                ),
               if (_availableTimes != null) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -695,6 +718,14 @@ class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
     return null;
   }
 
+  Future<void> _pickAutoScanTime() async {
+    final time = await showTimePicker(
+      context: context,
+      initialTime: _autoScanTime,
+    );
+    if (time != null) setState(() => _autoScanTime = time);
+  }
+
   Future<void> _scan() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() {
@@ -737,6 +768,10 @@ class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
       type: SourceType.website,
       timeZone: _timeZone.text.trim(),
       websiteUrl: uri.toString(),
+      autoScanEnabled: _autoScanEnabled,
+      autoScanHour: _autoScanTime.hour,
+      autoScanMinute: _autoScanTime.minute,
+      websiteTimes: _availableTimes!,
     );
     final count = int.parse(_alarmCount.text.trim());
     final gap = int.parse(_alarmGap.text.trim()) * _alarmGapUnit.secondsPerUnit;
@@ -756,6 +791,7 @@ class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
     setState(() => _saving = true);
     try {
       await ref.read(appRepositoryProvider).saveSourceWithRules(source, rules);
+      await refreshWebsiteAutoScanWork(ref.read(appRepositoryProvider));
       if (mounted) Navigator.pop(context, true);
     } on Object catch (error) {
       if (mounted) setState(() => _scanError = 'Could not save source: $error');
@@ -779,6 +815,11 @@ class _EditWebsiteDialogState extends ConsumerState<_EditWebsiteDialog> {
   late final _name = TextEditingController(text: widget.source.name);
   late final _url = TextEditingController(text: widget.source.websiteUrl);
   late final _timeZone = TextEditingController(text: widget.source.timeZone);
+  late bool _autoScanEnabled = widget.source.autoScanEnabled;
+  late TimeOfDay _autoScanTime = TimeOfDay(
+    hour: widget.source.autoScanHour,
+    minute: widget.source.autoScanMinute,
+  );
   bool _saving = false;
 
   @override
@@ -830,6 +871,23 @@ class _EditWebsiteDialogState extends ConsumerState<_EditWebsiteDialog> {
                   ? 'Enter a valid IANA time zone.'
                   : null,
             ),
+            if (websiteAutoScanSupported)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Automatically scan daily'),
+                subtitle: const Text('Best-effort; Android may delay scans.'),
+                value: _autoScanEnabled,
+                onChanged: (enabled) =>
+                    setState(() => _autoScanEnabled = enabled),
+              ),
+            if (websiteAutoScanSupported && _autoScanEnabled)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Daily scan time'),
+                subtitle: Text(_autoScanTime.format(context)),
+                trailing: const Icon(Icons.schedule),
+                onTap: _pickAutoScanTime,
+              ),
           ],
         ),
       ),
@@ -851,19 +909,37 @@ class _EditWebsiteDialogState extends ConsumerState<_EditWebsiteDialog> {
     ],
   );
 
+  Future<void> _pickAutoScanTime() async {
+    final time = await showTimePicker(
+      context: context,
+      initialTime: _autoScanTime,
+    );
+    if (time != null) setState(() => _autoScanTime = time);
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    final websiteUrl = Uri.parse(_url.text.trim()).toString();
+    final sameWebsite = websiteUrl == widget.source.websiteUrl;
     final source = Source(
       id: widget.source.id,
       name: _name.text.trim(),
       type: SourceType.website,
       timeZone: _timeZone.text.trim(),
-      websiteUrl: Uri.parse(_url.text.trim()).toString(),
+      websiteUrl: websiteUrl,
       websiteKeyword: widget.source.websiteKeyword,
+      autoScanEnabled: _autoScanEnabled,
+      autoScanHour: _autoScanTime.hour,
+      autoScanMinute: _autoScanTime.minute,
+      websiteTimes: sameWebsite ? widget.source.websiteTimes : const [],
+      websiteLastScanDateKey: sameWebsite
+          ? widget.source.websiteLastScanDateKey
+          : null,
     );
     setState(() => _saving = true);
     try {
       await ref.read(appRepositoryProvider).saveSource(source);
+      await refreshWebsiteAutoScanWork(ref.read(appRepositoryProvider));
       if (mounted) Navigator.pop(context, true);
     } on Object catch (error) {
       if (mounted) {

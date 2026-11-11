@@ -11,17 +11,22 @@ import '../../features/alarms/domain/sync_engine.dart';
 import '../../features/rules/domain/rules_engine.dart';
 import '../../features/sources/data/app_time_source.dart';
 import '../../features/sources/data/aladhan_source.dart';
+import '../../features/sources/data/website_auto_scanner.dart';
+import '../../features/sources/data/website_time_source.dart';
 import '../database/app_database.dart';
 import '../database/app_repository.dart';
+import 'website_auto_scan_work.dart';
 
-const dailySyncTaskName = 'timesync.daily.sync';
-const dailySyncUniqueName = 'timesync.daily.sync.unique';
+const dailySyncTaskName = 'scalarm.daily.sync';
+const dailySyncUniqueName = 'scalarm.daily.sync.unique';
 
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   WidgetsFlutterBinding.ensureInitialized();
   Workmanager().executeTask((taskName, inputData) async {
-    if (taskName != dailySyncTaskName) return true;
+    if (taskName != dailySyncTaskName && taskName != websiteAutoScanTaskName) {
+      return true;
+    }
 
     AppDatabase? database;
     try {
@@ -42,14 +47,24 @@ void callbackDispatcher() {
         rulesEngine: const RulesEngine(),
         syncEngine: syncEngine,
       );
-      await coordinator.syncNow();
+      if (taskName == websiteAutoScanTaskName) {
+        await WebsiteAutoScanner(
+          repository: repository,
+          discoverTimes: (url) => WebsiteTimeSource().discoverTimes(url: url),
+          sync: () async {
+            await coordinator.syncNow();
+          },
+        ).scanDueWebsites();
+      } else {
+        await coordinator.syncNow();
+      }
       return true;
     } on Object catch (error, stackTrace) {
       developer.log(
-        'Background alarm sync failed.',
+        'Background sync or website auto-scan failed.',
         error: error,
         stackTrace: stackTrace,
-        name: 'TimeSync',
+        name: 'scalarm',
       );
       return false;
     } finally {

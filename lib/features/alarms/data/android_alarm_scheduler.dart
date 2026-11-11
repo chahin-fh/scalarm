@@ -8,7 +8,7 @@ import '../domain/desired_alarm.dart';
 import '../domain/scheduled_alarm.dart';
 
 class AndroidAlarmScheduler implements AlarmScheduler {
-  static const _payloadPrefix = 'timesync:';
+  static const _payloadPrefix = 'scalarm:';
   static const _notificationStopLabel = 'Stop';
 
   @override
@@ -77,7 +77,7 @@ class AndroidAlarmScheduler implements AlarmScheduler {
     if (payload == null ||
         !payload.startsWith(_payloadPrefix) ||
         _readPayload(payload)['id'] != alarmId) {
-      throw StateError('Refusing to cancel an alarm not owned by TimeSync.');
+      throw StateError('Refusing to cancel an alarm not owned by scalarm.');
     }
     if (!await Alarm.stop(numericId)) {
       throw StateError('Android failed to cancel alarm $alarmId.');
@@ -118,12 +118,12 @@ class AndroidAlarmScheduler implements AlarmScheduler {
   Map<String, dynamic> _readPayload(String payload) {
     final value = jsonDecode(payload.substring(_payloadPrefix.length));
     if (value is Map<String, dynamic>) return value;
-    throw const FormatException('TimeSync alarm payload must be an object.');
+    throw const FormatException('scalarm alarm payload must be an object.');
   }
 
   String _payloadString(Map<String, dynamic> data, String key) {
     final value = data[key];
     if (value is String) return value;
-    throw FormatException('TimeSync alarm payload field "$key" is invalid.');
+    throw FormatException('scalarm alarm payload field "$key" is invalid.');
   }
 }

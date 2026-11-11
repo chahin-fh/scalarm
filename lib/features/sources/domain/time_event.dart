@@ -5,6 +5,7 @@ class TimeEvent {
     required this.sourceId,
     required this.startAtUtc,
     required this.sourceTimeZone,
+    this.stableAlarmKey,
   });
 
   final String id;
@@ -12,4 +13,5 @@ class TimeEvent {
   final String sourceId;
   final DateTime startAtUtc;
   final String sourceTimeZone;
+  final String? stableAlarmKey;
 }
