@@ -38,5 +38,6 @@ void main() {
     expect(find.text('Import'), findsNothing);
     expect(find.text('Your sources'), findsOneWidget);
     expect(find.text('Add website source'), findsOneWidget);
+    expect(find.text('Add Aladhan source'), findsNothing);
   });
 }

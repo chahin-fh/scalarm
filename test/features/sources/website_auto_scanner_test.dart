@@ -145,6 +145,27 @@ void main() {
     );
     expect(syncCalls, 2);
   });
+
+  test('manually rescans even when the daily scan already ran', () async {
+    final source = _source(times: const ['08:00'], lastScanDate: '2026-11-12');
+    await repository.saveSource(source);
+    await repository.saveRule(_rule('morning', source.id, '08:00'));
+    var syncCalls = 0;
+    final scanner = WebsiteAutoScanner(
+      repository: repository,
+      discoverTimes: (_) async => const ['08:30'],
+      sync: () async => syncCalls++,
+      clock: () => DateTime(2026, 11, 12, 9),
+    );
+
+    await scanner.scanWebsiteNow(source.id);
+    expect(
+      (await repository.getRules(sourceId: source.id)).single.titleFilter,
+      '08:30',
+    );
+    expect((await repository.getSource(source.id))!.websiteTimes, ['08:30']);
+    expect(syncCalls, 1);
+  });
 }
 
 Source _source({required List<String> times, required String? lastScanDate}) =>

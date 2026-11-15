@@ -22,6 +22,7 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen>
     with WidgetsBindingObserver {
   bool _syncing = false;
   bool _requestingPermissions = false;
+  final Set<String> _deletingAlarmIds = {};
   late final StreamSubscription<AlarmSet> _alarmSubscription;
 
   @override
@@ -116,8 +117,14 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen>
                   : ListView.separated(
                       itemCount: items.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) =>
-                          _AlarmCard(alarm: items[index]),
+                      itemBuilder: (context, index) {
+                        final alarm = items[index];
+                        return _AlarmCard(
+                          alarm: alarm,
+                          deleting: _deletingAlarmIds.contains(alarm.id),
+                          onDelete: () => _deleteAlarm(alarm),
+                        );
+                      },
                     ),
             ),
           ),
@@ -160,6 +167,39 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen>
       if (mounted) _showMessage('Sync failed: $error');
     } finally {
       if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  Future<void> _deleteAlarm(ScheduledAlarm alarm) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete alarm?'),
+        content: Text(
+          'Delete "${alarm.label}" scheduled for ${_formatAlarm(alarm)}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deletingAlarmIds.add(alarm.id));
+    try {
+      await ref.read(alarmSchedulerProvider).cancel(alarm.id);
+      ref.invalidate(scheduledAlarmsProvider);
+    } on Object catch (error) {
+      if (mounted) _showMessage('Could not delete alarm: $error');
+    } finally {
+      if (mounted) setState(() => _deletingAlarmIds.remove(alarm.id));
     }
   }
 
@@ -254,9 +294,15 @@ class _InfoCard extends StatelessWidget {
 }
 
 class _AlarmCard extends StatelessWidget {
-  const _AlarmCard({required this.alarm});
+  const _AlarmCard({
+    required this.alarm,
+    required this.deleting,
+    required this.onDelete,
+  });
 
   final ScheduledAlarm alarm;
+  final bool deleting;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -267,6 +313,16 @@ class _AlarmCard extends StatelessWidget {
         '${_formatAlarm(alarm)}\n${alarm.sourceTimeZone} · ${alarm.sound}',
       ),
       isThreeLine: true,
+      trailing: IconButton(
+        tooltip: 'Delete alarm',
+        onPressed: deleting ? null : onDelete,
+        icon: deleting
+            ? const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.delete_outline),
+      ),
     ),
   );
 }

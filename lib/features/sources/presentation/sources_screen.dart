@@ -7,6 +7,7 @@ import '../../../core/background/website_auto_scan_work.dart';
 import '../../../core/providers.dart';
 import '../../rules/domain/rule.dart';
 import '../../rules/presentation/rules_screen.dart';
+import '../data/website_auto_scanner.dart';
 import '../domain/source.dart';
 
 class SourcesScreen extends ConsumerWidget {
@@ -47,60 +48,27 @@ class SourcesScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            child: Column(
-              children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () async {
-                      final saved = await showDialog<bool>(
-                        context: context,
-                        builder: (_) => const _AddAladhanDialog(),
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final saved = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => _AddWebsiteDialog(timeZone: timeZone),
+                );
+                if (saved == true && context.mounted) {
+                  try {
+                    await ref.read(syncCoordinatorProvider).syncNow();
+                  } on Object catch (error) {
+                    if (context.mounted) {
+                      _showSourceMessage(
+                        context,
+                        'Source and alarms saved, but sync failed: $error',
                       );
-                      if (saved == true && context.mounted) {
-                        try {
-                          await ref.read(syncCoordinatorProvider).syncNow();
-                        } on Object catch (error) {
-                          if (context.mounted) {
-                            _showSourceMessage(
-                              context,
-                              'Source saved, but alarms could not be refreshed: $error',
-                            );
-                          }
-                        }
-                      }
-                    },
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add Aladhan source'),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final saved = await showDialog<bool>(
-                        context: context,
-                        builder: (_) => _AddWebsiteDialog(timeZone: timeZone),
-                      );
-                      if (saved == true && context.mounted) {
-                        try {
-                          await ref.read(syncCoordinatorProvider).syncNow();
-                        } on Object catch (error) {
-                          if (context.mounted) {
-                            _showSourceMessage(
-                              context,
-                              'Source and alarms saved, but sync failed: $error',
-                            );
-                          }
-                        }
-                      }
-                    },
-                    icon: const Icon(Icons.language),
-                    label: const Text('Add website source'),
-                  ),
-                ),
-              ],
+                    }
+                  }
+                }
+              },
+              icon: const Icon(Icons.language),
+              label: const Text('Add website source'),
             ),
           ),
         ],
@@ -117,20 +85,28 @@ class _EmptySources extends StatelessWidget {
     child: Padding(
       padding: EdgeInsets.all(24),
       child: Text(
-        'No sources yet.\nAdd an Aladhan or website source to set up alarms.',
+        'No sources yet.\nAdd a website source to set up alarms.',
         textAlign: TextAlign.center,
       ),
     ),
   );
 }
 
-class _SourceCard extends ConsumerWidget {
+class _SourceCard extends ConsumerStatefulWidget {
   const _SourceCard({required this.source});
 
   final Source source;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SourceCard> createState() => _SourceCardState();
+}
+
+class _SourceCardState extends ConsumerState<_SourceCard> {
+  bool _refreshing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final source = widget.source;
     final location = switch (source.type) {
       SourceType.sharedText => 'Imported text',
       SourceType.website => source.websiteUrl ?? 'Website',
@@ -150,87 +126,127 @@ class _SourceCard extends ConsumerWidget {
           _ => '$location\n${source.timeZone}',
         }),
         isThreeLine: true,
-        trailing: PopupMenuButton<String>(
-          onSelected: (action) async {
-            switch (action) {
-              case 'alarms':
-                await Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: Text('Alarms · ${source.name}')),
-                      body: RulesScreen(sourceId: source.id),
-                    ),
-                  ),
-                );
-              case 'edit':
-                final saved = await showDialog<bool>(
-                  context: context,
-                  builder: (_) => source.type == SourceType.website
-                      ? _EditWebsiteDialog(source: source)
-                      : source.type == SourceType.aladhan
-                      ? _AddAladhanDialog(existing: source)
-                      : _EditBasicSourceDialog(source: source),
-                );
-                if (saved == true && context.mounted) {
-                  try {
-                    await ref.read(syncCoordinatorProvider).syncNow();
-                  } on Object catch (error) {
-                    if (context.mounted) {
-                      _showSourceMessage(
-                        context,
-                        'Source saved, but alarms could not be refreshed: $error',
-                      );
-                    }
-                  }
-                }
-              case 'delete':
-                final confirmed = await showDialog<bool>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: const Text('Delete source?'),
-                    content: Text(
-                      'This also deletes all alarm setups for ${source.name}.',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: const Text('Cancel'),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (source.type == SourceType.website)
+              IconButton(
+                tooltip: 'Refresh website source',
+                onPressed: _refreshing ? null : _refreshWebsite,
+                icon: _refreshing
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh),
+              ),
+            PopupMenuButton<String>(
+              onSelected: (action) async {
+                switch (action) {
+                  case 'alarms':
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => Scaffold(
+                          appBar: AppBar(
+                            title: Text('Alarms · ${source.name}'),
+                          ),
+                          body: RulesScreen(sourceId: source.id),
+                        ),
                       ),
-                      FilledButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: const Text('Delete'),
-                      ),
-                    ],
-                  ),
-                );
-                if (confirmed == true && context.mounted) {
-                  try {
-                    await ref
-                        .read(appRepositoryProvider)
-                        .deleteSource(source.id);
-                    await refreshWebsiteAutoScanWork(
-                      ref.read(appRepositoryProvider),
                     );
-                    await ref.read(syncCoordinatorProvider).syncNow();
-                  } on Object catch (error) {
-                    if (context.mounted) {
-                      _showSourceMessage(
-                        context,
-                        'Could not delete source or refresh alarms: $error',
-                      );
+                  case 'edit':
+                    final saved = await showDialog<bool>(
+                      context: context,
+                      builder: (_) => source.type == SourceType.website
+                          ? _EditWebsiteDialog(source: source)
+                          : source.type == SourceType.aladhan
+                          ? _AddAladhanDialog(existing: source)
+                          : _EditBasicSourceDialog(source: source),
+                    );
+                    if (saved == true && context.mounted) {
+                      try {
+                        await ref.read(syncCoordinatorProvider).syncNow();
+                      } on Object catch (error) {
+                        if (context.mounted) {
+                          _showSourceMessage(
+                            context,
+                            'Source saved, but alarms could not be refreshed: $error',
+                          );
+                        }
+                      }
                     }
-                  }
+                  case 'delete':
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('Delete source?'),
+                        content: Text(
+                          'This also deletes all alarm setups for ${source.name}.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(context, true),
+                            child: const Text('Delete'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed == true && context.mounted) {
+                      try {
+                        await ref
+                            .read(appRepositoryProvider)
+                            .deleteSource(source.id);
+                        await refreshWebsiteAutoScanWork(
+                          ref.read(appRepositoryProvider),
+                        );
+                        await ref.read(syncCoordinatorProvider).syncNow();
+                      } on Object catch (error) {
+                        if (context.mounted) {
+                          _showSourceMessage(
+                            context,
+                            'Could not delete source or refresh alarms: $error',
+                          );
+                        }
+                      }
+                    }
                 }
-            }
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'alarms', child: Text('Manage alarms')),
-            PopupMenuItem(value: 'edit', child: Text('Edit source')),
-            PopupMenuItem(value: 'delete', child: Text('Delete source')),
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'alarms', child: Text('Manage alarms')),
+                PopupMenuItem(value: 'edit', child: Text('Edit source')),
+                PopupMenuItem(value: 'delete', child: Text('Delete source')),
+              ],
+            ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _refreshWebsite() async {
+    setState(() => _refreshing = true);
+    try {
+      await WebsiteAutoScanner(
+        repository: ref.read(appRepositoryProvider),
+        discoverTimes: (url) =>
+            ref.read(websiteTimeSourceProvider).discoverTimes(url: url),
+        sync: () async {
+          await ref.read(syncCoordinatorProvider).syncNow();
+        },
+      ).scanWebsiteNow(widget.source.id);
+      ref.invalidate(scheduledAlarmsProvider);
+      if (mounted) _showSourceMessage(context, 'Website source refreshed.');
+    } on Object catch (error) {
+      if (mounted) {
+        _showSourceMessage(context, 'Could not refresh website source: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
   }
 }
 

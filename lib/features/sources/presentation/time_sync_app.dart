@@ -1,9 +1,12 @@
 import 'dart:io';
 
+import 'package:alarm/alarm.dart';
+import 'package:alarm/utils/alarm_set.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../alarms/presentation/alarms_screen.dart';
+import '../../alarms/presentation/alarm_ringing_screen.dart';
 import 'sources_screen.dart';
 
 class ScalarmApp extends StatelessWidget {
@@ -19,7 +22,23 @@ class ScalarmApp extends StatelessWidget {
       ),
       useMaterial3: true,
     ),
-    home: const _ScalarmShell(),
+    home: const _AlarmAwareHome(),
+  );
+}
+
+class _AlarmAwareHome extends StatelessWidget {
+  const _AlarmAwareHome();
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<AlarmSet>(
+    stream: Alarm.ringing,
+    initialData: Alarm.ringing.value,
+    builder: (context, snapshot) {
+      final ringing = snapshot.data;
+      return ringing == null || ringing.alarms.isEmpty
+          ? const _ScalarmShell()
+          : AlarmRingingScreen(ringing: ringing);
+    },
   );
 }
 
