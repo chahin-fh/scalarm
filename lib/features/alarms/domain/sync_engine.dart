@@ -15,16 +15,26 @@ class SyncEngine {
   final SyncStatusStore statusStore;
   final DateTime Function() _clock;
 
+  /// Reconciles the native schedule with [desiredAlarms].
+  ///
+  /// Additions/updates are applied before removals on purpose: a failure
+  /// half-way through leaves stale alarms (noisy) rather than gaps (missed
+  /// alarms). The caller is responsible for serializing concurrent runs — see
+  /// [SyncCoordinator.syncNow].
   Future<SyncRecord> sync(Iterable<DesiredAlarm> desiredAlarms) async {
-    final desired = <String, DesiredAlarm>{};
     final attemptedAt = _clock().toUtc();
     var added = 0;
     var changed = 0;
     var removed = 0;
     DateTime? lastSuccessAtUtc;
+    final desired = <String, DesiredAlarm>{};
 
     try {
       lastSuccessAtUtc = (await statusStore.read())?.lastSuccessAtUtc;
+
+      // Validate the whole input before touching the platform. A duplicate or
+      // non-UTC instant is a programming error and must not leave a partial
+      // schedule behind.
       for (final alarm in desiredAlarms) {
         if (desired.containsKey(alarm.id)) {
           throw ArgumentError('Duplicate desired alarm ID: ${alarm.id}');
@@ -36,12 +46,20 @@ class SyncEngine {
             'Must be a UTC instant.',
           );
         }
+        // Generation and scheduling are not instantaneous. Drop alarms that
+        // became due in between instead of asking the platform to fire them
+        // immediately, which can duplicate a reminder that is already ringing.
+        if (!alarm.scheduledAtUtc.isAfter(attemptedAt)) continue;
         desired[alarm.id] = alarm;
       }
 
-      final scheduled = await scheduler.listScheduled();
+      // Check permissions once per run rather than once per alarm.
+      if (scheduler case final AlarmPermissionGate gate) {
+        await gate.ensureCanSchedule();
+      }
+
       final scheduledById = <String, ScheduledAlarm>{};
-      for (final alarm in scheduled) {
+      for (final alarm in await scheduler.listScheduled()) {
         if (scheduledById.containsKey(alarm.id)) {
           throw StateError(
             'Scheduler returned duplicate alarm ID ${alarm.id}.',
@@ -55,15 +73,7 @@ class SyncEngine {
         if (current == null) {
           await scheduler.schedule(alarm);
           added++;
-        } else if (!current.matchesDesired(
-          alarm.id,
-          alarm.eventId,
-          alarm.ruleId,
-          alarm.scheduledAtUtc,
-          alarm.sourceTimeZone,
-          alarm.label,
-          alarm.sound,
-        )) {
+        } else if (!current.matchesDesired(alarm)) {
           await scheduler.schedule(alarm);
           changed++;
         }
@@ -76,6 +86,21 @@ class SyncEngine {
         }
       }
 
+      // After a successful pass the native schedule equals the desired set, so
+      // this snapshot is authoritative and avoids a second platform listing.
+      final applied = [
+        for (final alarm in desired.values)
+          ScheduledAlarm(
+            id: alarm.id,
+            eventId: alarm.eventId,
+            ruleId: alarm.ruleId,
+            scheduledAtUtc: alarm.scheduledAtUtc,
+            sourceTimeZone: alarm.sourceTimeZone,
+            label: alarm.label,
+            sound: alarm.sound,
+          ),
+      ];
+
       final record = SyncRecord(
         lastAttemptAtUtc: attemptedAt,
         lastSuccessAtUtc: attemptedAt,
@@ -84,12 +109,9 @@ class SyncEngine {
         added: added,
         changed: changed,
         removed: removed,
-        scheduledCount: desired.length,
+        scheduledCount: applied.length,
       );
-      await statusStore.save(
-        record,
-        scheduledAlarms: await scheduler.listScheduled(),
-      );
+      await statusStore.save(record, scheduledAlarms: applied);
       return record;
     } on Object catch (error, stackTrace) {
       final record = SyncRecord(
@@ -102,7 +124,13 @@ class SyncEngine {
         removed: removed,
         scheduledCount: desired.length,
       );
-      await statusStore.save(record);
+      // Status persistence is best effort: never mask the scheduling failure
+      // that the caller needs to see and retry.
+      try {
+        await statusStore.save(record);
+      } on Object {
+        // Ignore; the original error is rethrown below.
+      }
       Error.throwWithStackTrace(error, stackTrace);
     }
   }

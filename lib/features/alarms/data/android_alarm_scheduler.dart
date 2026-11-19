@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 
 import 'package:alarm/alarm.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -7,24 +8,34 @@ import '../domain/alarm_scheduler.dart';
 import '../domain/desired_alarm.dart';
 import '../domain/scheduled_alarm.dart';
 
-class AndroidAlarmScheduler implements AlarmScheduler {
+class AndroidAlarmScheduler implements AlarmScheduler, AlarmPermissionGate {
   static const _payloadPrefix = 'scalarm:';
   static const _notificationStopLabel = 'Stop';
 
+  /// Set by [ensureCanSchedule] for the current sync. Writing 35 alarms should
+  /// not cost 70 permission round-trips.
+  bool _permissionsVerified = false;
+
   @override
-  Future<void> schedule(DesiredAlarm alarm) async {
-    final notificationPermission = await Permission.notification.status;
-    if (!notificationPermission.isGranted) {
+  Future<void> ensureCanSchedule() async {
+    _permissionsVerified = false;
+    if (!await Permission.notification.status.isGranted) {
       throw StateError(
         'Notification permission is required to schedule alarms.',
       );
     }
-    final exactAlarmPermission = await Permission.scheduleExactAlarm.status;
-    if (!exactAlarmPermission.isGranted) {
+    if (!await Permission.scheduleExactAlarm.status.isGranted) {
       throw StateError(
         'Exact-alarm permission is required to schedule alarms.',
       );
     }
+    _permissionsVerified = true;
+  }
+
+  @override
+  Future<void> schedule(DesiredAlarm alarm) async {
+    // Fallback for direct scheduler use; the sync engine normally preflights.
+    if (!_permissionsVerified) await ensureCanSchedule();
 
     final numericId = _numericId(alarm.id);
     final existing = await Alarm.getAlarms();
@@ -73,13 +84,22 @@ class AndroidAlarmScheduler implements AlarmScheduler {
     final existing = await Alarm.getAlarms();
     final match = existing.where((item) => item.id == numericId).toList();
     if (match.isEmpty) return;
-    final payload = match.single.payload;
+    final payload = match.first.payload;
     if (payload == null ||
         !payload.startsWith(_payloadPrefix) ||
         _readPayload(payload)['id'] != alarmId) {
       throw StateError('Refusing to cancel an alarm not owned by scalarm.');
     }
-    if (!await Alarm.stop(numericId)) {
+
+    if (await Alarm.stop(numericId)) return;
+
+    // `stop` can report failure for an alarm that already fired and was
+    // removed natively. Treat that as success; otherwise one stale entry would
+    // fail every future sync.
+    final stillScheduled = (await Alarm.getAlarms()).any(
+      (item) => item.id == numericId,
+    );
+    if (stillScheduled) {
       throw StateError('Android failed to cancel alarm $alarmId.');
     }
   }
@@ -90,18 +110,28 @@ class AndroidAlarmScheduler implements AlarmScheduler {
     for (final settings in await Alarm.getAlarms()) {
       final payload = settings.payload;
       if (payload == null || !payload.startsWith(_payloadPrefix)) continue;
-      final data = _readPayload(payload);
-      scheduled.add(
-        ScheduledAlarm(
-          id: _payloadString(data, 'id'),
-          eventId: _payloadString(data, 'eventId'),
-          ruleId: _payloadString(data, 'ruleId'),
-          scheduledAtUtc: settings.dateTime.toUtc(),
-          sourceTimeZone: _payloadString(data, 'sourceTimeZone'),
-          label: settings.notificationSettings.title,
-          sound: _payloadString(data, 'sound'),
-        ),
-      );
+      try {
+        final data = _readPayload(payload);
+        scheduled.add(
+          ScheduledAlarm(
+            id: _payloadString(data, 'id'),
+            eventId: _payloadString(data, 'eventId'),
+            ruleId: _payloadString(data, 'ruleId'),
+            scheduledAtUtc: settings.dateTime.toUtc(),
+            sourceTimeZone: _payloadString(data, 'sourceTimeZone'),
+            label: settings.notificationSettings.title,
+            sound: _payloadString(data, 'sound'),
+          ),
+        );
+      } on FormatException catch (error) {
+        // A corrupt record must not block every future sync. It is skipped
+        // rather than cancelled because its identity cannot be trusted.
+        developer.log(
+          'Skipping malformed scalarm alarm ${settings.id}.',
+          error: error,
+          name: 'scalarm',
+        );
+      }
     }
     return List.unmodifiable(scheduled);
   }

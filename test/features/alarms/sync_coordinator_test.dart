@@ -104,6 +104,15 @@ void main() {
     },
   );
 
+  test('serializes overlapping sync passes', () async {
+    timeSource.delay = const Duration(milliseconds: 20);
+
+    await Future.wait([coordinator.syncNow(), coordinator.syncNow()]);
+
+    expect(timeSource.maxConcurrent, 1);
+    expect(scheduler.scheduled.keys, ['rule:event']);
+  });
+
   test(
     'schedules locally imported events through the normal sync engine',
     () async {
@@ -178,6 +187,9 @@ class _FakeTimeSource implements TimeSource {
   DateTime? startAtUtc;
   DateTime? endAtUtc;
   Object? failure;
+  Duration delay = Duration.zero;
+  int _concurrent = 0;
+  int maxConcurrent = 0;
 
   @override
   Future<List<TimeEvent>> getEvents({
@@ -187,8 +199,15 @@ class _FakeTimeSource implements TimeSource {
   }) async {
     this.startAtUtc = startAtUtc;
     this.endAtUtc = endAtUtc;
-    if (failure case final error?) throw error;
-    return events;
+    _concurrent++;
+    if (_concurrent > maxConcurrent) maxConcurrent = _concurrent;
+    try {
+      if (delay > Duration.zero) await Future<void>.delayed(delay);
+      if (failure case final error?) throw error;
+      return events;
+    } finally {
+      _concurrent--;
+    }
   }
 }
 

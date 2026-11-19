@@ -196,14 +196,12 @@ class _SourceCardState extends ConsumerState<_SourceCard> {
                       ),
                     );
                     if (confirmed == true && context.mounted) {
+                      final repository = ref.read(appRepositoryProvider);
+                      final coordinator = ref.read(syncCoordinatorProvider);
                       try {
-                        await ref
-                            .read(appRepositoryProvider)
-                            .deleteSource(source.id);
-                        await refreshWebsiteAutoScanWork(
-                          ref.read(appRepositoryProvider),
-                        );
-                        await ref.read(syncCoordinatorProvider).syncNow();
+                        await repository.deleteSource(source.id);
+                        await refreshWebsiteAutoScanWork(repository);
+                        await coordinator.syncNow();
                       } on Object catch (error) {
                         if (context.mounted) {
                           _showSourceMessage(
@@ -229,17 +227,20 @@ class _SourceCardState extends ConsumerState<_SourceCard> {
 
   Future<void> _refreshWebsite() async {
     setState(() => _refreshing = true);
+    // Capture providers before awaiting so a disposed card cannot make the
+    // scanner callbacks read a disposed ref.
+    final repository = ref.read(appRepositoryProvider);
+    final website = ref.read(websiteTimeSourceProvider);
+    final coordinator = ref.read(syncCoordinatorProvider);
     try {
       await WebsiteAutoScanner(
-        repository: ref.read(appRepositoryProvider),
-        discoverTimes: (url) =>
-            ref.read(websiteTimeSourceProvider).discoverTimes(url: url),
-        sync: () async {
-          await ref.read(syncCoordinatorProvider).syncNow();
-        },
+        repository: repository,
+        discoverTimes: (url) => website.discoverTimes(url: url),
+        sync: () => coordinator.syncNow(),
       ).scanWebsiteNow(widget.source.id);
+      if (!mounted) return;
       ref.invalidate(scheduledAlarmsProvider);
-      if (mounted) _showSourceMessage(context, 'Website source refreshed.');
+      _showSourceMessage(context, 'Website source refreshed.');
     } on Object catch (error) {
       if (mounted) {
         _showSourceMessage(context, 'Could not refresh website source: $error');
@@ -804,10 +805,11 @@ class _AddWebsiteDialogState extends ConsumerState<_AddWebsiteDialog> {
       ),
     );
 
+    final repository = ref.read(appRepositoryProvider);
     setState(() => _saving = true);
     try {
-      await ref.read(appRepositoryProvider).saveSourceWithRules(source, rules);
-      await refreshWebsiteAutoScanWork(ref.read(appRepositoryProvider));
+      await repository.saveSourceWithRules(source, rules);
+      await refreshWebsiteAutoScanWork(repository);
       if (mounted) Navigator.pop(context, true);
     } on Object catch (error) {
       if (mounted) setState(() => _scanError = 'Could not save source: $error');
@@ -952,10 +954,11 @@ class _EditWebsiteDialogState extends ConsumerState<_EditWebsiteDialog> {
           ? widget.source.websiteLastScanDateKey
           : null,
     );
+    final repository = ref.read(appRepositoryProvider);
     setState(() => _saving = true);
     try {
-      await ref.read(appRepositoryProvider).saveSource(source);
-      await refreshWebsiteAutoScanWork(ref.read(appRepositoryProvider));
+      await repository.saveSource(source);
+      await refreshWebsiteAutoScanWork(repository);
       if (mounted) Navigator.pop(context, true);
     } on Object catch (error) {
       if (mounted) {

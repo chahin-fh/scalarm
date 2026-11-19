@@ -199,12 +199,6 @@ class AppRepository implements SyncStatusStore {
     )..where((row) => row.id.equals(ruleId))).go();
   }
 
-  Stream<List<ScheduledAlarm>> watchScheduledAlarms() =>
-      (_database.select(_database.scheduledAlarmEntries)
-            ..orderBy([(row) => OrderingTerm.asc(row.scheduledAtUtc)]))
-          .watch()
-          .map((rows) => rows.map(_scheduledAlarmFromRow).toList());
-
   Future<List<ScheduledAlarm>> getScheduledAlarms() async =>
       (await _database.select(_database.scheduledAlarmEntries).get())
           .map(_scheduledAlarmFromRow)

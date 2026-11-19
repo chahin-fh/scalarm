@@ -4,12 +4,12 @@ import 'package:alarm/alarm.dart';
 import 'package:alarm/utils/alarm_set.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/providers.dart';
 import '../../../core/permissions/alarm_permissions.dart';
 import '../domain/scheduled_alarm.dart';
 import '../domain/sync_record.dart';
+import 'alarm_time_format.dart';
 
 class AlarmsScreen extends ConsumerStatefulWidget {
   const AlarmsScreen({super.key});
@@ -24,13 +24,19 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen>
   bool _requestingPermissions = false;
   final Set<String> _deletingAlarmIds = {};
   late final StreamSubscription<AlarmSet> _alarmSubscription;
+  Timer? _refreshDebounce;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // A sync emits one alarm event per schedule/cancel. Debounce so the
+    // native list is read once at the end instead of dozens of times.
     _alarmSubscription = Alarm.scheduled.listen((_) {
-      ref.invalidate(scheduledAlarmsProvider);
+      _refreshDebounce?.cancel();
+      _refreshDebounce = Timer(const Duration(milliseconds: 250), () {
+        if (mounted) ref.invalidate(scheduledAlarmsProvider);
+      });
     });
   }
 
@@ -44,6 +50,7 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _refreshDebounce?.cancel();
     _alarmSubscription.cancel();
     super.dispose();
   }
@@ -137,6 +144,7 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen>
     setState(() => _requestingPermissions = true);
     try {
       await AlarmPermissionState.request();
+      if (!mounted) return;
       ref.invalidate(alarmPermissionsProvider);
     } on Object catch (error) {
       if (mounted) {
@@ -162,6 +170,7 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen>
         }
       }
       await ref.read(syncCoordinatorProvider).syncNow();
+      if (!mounted) return;
       ref.invalidate(scheduledAlarmsProvider);
     } on Object catch (error) {
       if (mounted) _showMessage('Sync failed: $error');
@@ -176,7 +185,8 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen>
       builder: (context) => AlertDialog(
         title: const Text('Delete alarm?'),
         content: Text(
-          'Delete "${alarm.label}" scheduled for ${_formatAlarm(alarm)}?',
+          'Delete "${alarm.label}" scheduled for '
+          '${formatScheduledAlarm(alarm)}?',
         ),
         actions: [
           TextButton(
@@ -195,6 +205,7 @@ class _AlarmsScreenState extends ConsumerState<AlarmsScreen>
     setState(() => _deletingAlarmIds.add(alarm.id));
     try {
       await ref.read(alarmSchedulerProvider).cancel(alarm.id);
+      if (!mounted) return;
       ref.invalidate(scheduledAlarmsProvider);
     } on Object catch (error) {
       if (mounted) _showMessage('Could not delete alarm: $error');
@@ -310,7 +321,8 @@ class _AlarmCard extends StatelessWidget {
       leading: const CircleAvatar(child: Icon(Icons.alarm)),
       title: Text(alarm.label),
       subtitle: Text(
-        '${_formatAlarm(alarm)}\n${alarm.sourceTimeZone} · ${alarm.sound}',
+        '${formatScheduledAlarm(alarm)}\n'
+        '${alarm.sourceTimeZone} · ${alarm.sound}',
       ),
       isThreeLine: true,
       trailing: IconButton(
@@ -325,37 +337,6 @@ class _AlarmCard extends StatelessWidget {
       ),
     ),
   );
-}
-
-String _formatAlarm(ScheduledAlarm alarm) {
-  final local = tz.TZDateTime.from(
-    alarm.scheduledAtUtc,
-    tz.getLocation(alarm.sourceTimeZone),
-  );
-  final month = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ][local.month - 1];
-  final weekday = [
-    'Mon',
-    'Tue',
-    'Wed',
-    'Thu',
-    'Fri',
-    'Sat',
-    'Sun',
-  ][local.weekday - 1];
-  return '$weekday, ${local.day} $month · ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 }
 
 String _formatPhoneTime(DateTime utc) {

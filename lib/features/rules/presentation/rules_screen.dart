@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/providers.dart';
 import '../domain/rule.dart';
 import '../../sources/domain/source.dart';
 import '../../alarms/domain/desired_alarm.dart';
+import '../../alarms/presentation/alarm_time_format.dart';
 
 class RulesScreen extends ConsumerStatefulWidget {
   const RulesScreen({super.key, this.sourceId});
@@ -211,9 +211,7 @@ class _RulesList extends StatelessWidget {
                 ' · ${_offsetSummary(rule.offsetMinutes)}'
                 '${rule.reminderCount > 1 ? ' · ${rule.reminderCount} alarms every ${_intervalSummary(rule)}' : ''}',
               ),
-              leading: Icon(
-                rule.enabled ? Icons.alarm : Icons.alarm_off,
-              ),
+              leading: Icon(rule.enabled ? Icons.alarm : Icons.alarm_off),
               onTap: () => onEdit(rule),
               trailing: PopupMenuButton<String>(
                 onSelected: (action) {
@@ -259,7 +257,7 @@ class _PreviewList extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.alarm),
                   title: Text(alarm.label),
-                  subtitle: Text(_formatAlarm(alarm)),
+                  subtitle: Text(formatDesiredAlarm(alarm)),
                   trailing: Text(alarm.sound),
                 ),
             ],
@@ -312,15 +310,16 @@ class _RuleDialogState extends State<_RuleDialog> {
       text: rule?.reminderCount.toString() ?? '1',
     );
     final intervalSeconds = rule?.reminderIntervalSeconds ?? 60;
-    _reminderIntervalUnit = intervalSeconds >= 3600 &&
-            intervalSeconds % 3600 == 0
+    _reminderIntervalUnit =
+        intervalSeconds >= 3600 && intervalSeconds % 3600 == 0
         ? ReminderIntervalUnit.hours
         : intervalSeconds == 0 ||
               (intervalSeconds >= 60 && intervalSeconds % 60 == 0)
         ? ReminderIntervalUnit.minutes
         : ReminderIntervalUnit.seconds;
     _reminderInterval = TextEditingController(
-      text: (intervalSeconds ~/ _reminderIntervalUnit.secondsPerUnit).toString(),
+      text: (intervalSeconds ~/ _reminderIntervalUnit.secondsPerUnit)
+          .toString(),
     );
     _label = TextEditingController(text: rule?.label ?? '');
     _days = rule == null || rule.daysOfWeek.isEmpty
@@ -412,8 +411,7 @@ class _RuleDialogState extends State<_RuleDialog> {
                           interval < 0 ||
                           (count != null &&
                               count > 1 &&
-                              interval *
-                                      _reminderIntervalUnit.secondsPerUnit ==
+                              interval * _reminderIntervalUnit.secondsPerUnit ==
                                   0)
                       ? 'Use a positive interval for multiple alarms.'
                       : null;
@@ -456,6 +454,7 @@ class _RuleDialogState extends State<_RuleDialog> {
                         } else {
                           _days.remove(index + 1);
                         }
+                        _daysError = null;
                       }),
                     ),
                 ],
@@ -465,7 +464,9 @@ class _RuleDialogState extends State<_RuleDialog> {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     _daysError!,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                 ),
               const SizedBox(height: 12),
@@ -566,36 +567,4 @@ String _weekdaySummary(Set<int> days) {
 String _offsetSummary(int offset) {
   if (offset == 0) return 'At event time';
   return '${offset > 0 ? '+' : ''}$offset min';
-}
-
-String _formatAlarm(DesiredAlarm alarm) {
-  final local = tz.TZDateTime.from(
-    alarm.scheduledAtUtc,
-    tz.getLocation(alarm.sourceTimeZone),
-  );
-  final day = [
-    'Mon',
-    'Tue',
-    'Wed',
-    'Thu',
-    'Fri',
-    'Sat',
-    'Sun',
-  ][local.weekday - 1];
-  final month = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ][local.month - 1];
-  final minute = local.minute.toString().padLeft(2, '0');
-  return '$day, ${local.day} $month · ${local.hour.toString().padLeft(2, '0')}:$minute ${alarm.sourceTimeZone}';
 }

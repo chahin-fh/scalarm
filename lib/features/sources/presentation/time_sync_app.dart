@@ -4,6 +4,7 @@ import 'package:alarm/alarm.dart';
 import 'package:alarm/utils/alarm_set.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../alarms/presentation/alarms_screen.dart';
 import '../../alarms/presentation/alarm_ringing_screen.dart';
@@ -49,7 +50,8 @@ class _ScalarmShell extends StatefulWidget {
   State<_ScalarmShell> createState() => _ScalarmShellState();
 }
 
-class _ScalarmShellState extends State<_ScalarmShell> {
+class _ScalarmShellState extends State<_ScalarmShell>
+    with WidgetsBindingObserver {
   static const _deviceChannel = MethodChannel(
     'com.scalarm.scalarm/device_timezone',
   );
@@ -60,14 +62,38 @@ class _ScalarmShellState extends State<_ScalarmShell> {
   @override
   void initState() {
     super.initState();
-    if (Platform.isAndroid) _initializeTimeZone();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshDeviceTimeZone();
   }
 
-  Future<void> _initializeTimeZone() async {
-    final timeZone = await _deviceChannel.invokeMethod<String>('getTimeZone');
-    if (!mounted || timeZone == null) return;
-    if (timeZone.isNotEmpty) {
-      setState(() => _timeZone = timeZone);
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The device zone can change while the app is backgrounded. Alarm instants
+    // stay absolute; only the default zone for newly added sources changes.
+    if (state == AppLifecycleState.resumed) _refreshDeviceTimeZone();
+  }
+
+  Future<void> _refreshDeviceTimeZone() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final timeZone = await _deviceChannel.invokeMethod<String>('getTimeZone');
+      if (!mounted || timeZone == null) return;
+      final trimmed = timeZone.trim();
+      if (trimmed.isEmpty ||
+          trimmed == _timeZone ||
+          !tz.timeZoneDatabase.locations.containsKey(trimmed)) {
+        return;
+      }
+      setState(() => _timeZone = trimmed);
+    } on Object {
+      // MissingPluginException on unsupported channels or a transient
+      // platform failure: keep the last known valid zone.
     }
   }
 

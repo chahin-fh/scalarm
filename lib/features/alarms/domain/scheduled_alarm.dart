@@ -1,3 +1,5 @@
+import 'desired_alarm.dart';
+
 class ScheduledAlarm {
   const ScheduledAlarm({
     required this.id,
@@ -17,20 +19,12 @@ class ScheduledAlarm {
   final String label;
   final String sound;
 
-  bool matchesDesired(
-    String desiredId,
-    String desiredEventId,
-    String desiredRuleId,
-    DateTime desiredAtUtc,
-    String desiredTimeZone,
-    String desiredLabel,
-    String desiredSound,
-  ) =>
-      id == desiredId &&
-      eventId == desiredEventId &&
-      ruleId == desiredRuleId &&
-      scheduledAtUtc.isAtSameMomentAs(desiredAtUtc) &&
-      sourceTimeZone == desiredTimeZone &&
-      label == desiredLabel &&
-      sound == desiredSound;
+  bool matchesDesired(DesiredAlarm desired) =>
+      id == desired.id &&
+      eventId == desired.eventId &&
+      ruleId == desired.ruleId &&
+      scheduledAtUtc.isAtSameMomentAs(desired.scheduledAtUtc) &&
+      sourceTimeZone == desired.sourceTimeZone &&
+      label == desired.label &&
+      sound == desired.sound;
 }

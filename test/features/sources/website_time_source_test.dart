@@ -42,6 +42,21 @@ void main() {
     expect(events.map((event) => event.id).toSet(), hasLength(6));
   });
 
+  test('uses previously discovered times without fetching again', () async {
+    final adapter = _FixtureAdapter('<div>Opening 23:59</div>');
+    final source = WebsiteTimeSource(dio: Dio()..httpClientAdapter = adapter);
+
+    final events = await source.getEvents(
+      source: _websiteSource(times: const ['08:30']),
+      startAtUtc: DateTime.utc(2026, 10, 30),
+      endAtUtc: DateTime.utc(2026, 10, 31),
+    );
+
+    expect(adapter.request, isNull);
+    expect(events.single.title, 'Opening 08:30');
+    expect(events.single.startAtUtc, DateTime.utc(2026, 10, 30, 8, 30));
+  });
+
   test('discovers and normalizes all times from the page', () async {
     final source = WebsiteTimeSource(
       dio: Dio()
@@ -51,10 +66,10 @@ void main() {
         '''),
     );
 
-    expect(
-      await source.discoverTimes(url: 'https://example.com/times'),
-      ['08:30', '14:45'],
-    );
+    expect(await source.discoverTimes(url: 'https://example.com/times'), [
+      '08:30',
+      '14:45',
+    ]);
   });
 
   test('rejects website URLs that do not use HTTPS', () async {
@@ -90,13 +105,17 @@ void main() {
   });
 }
 
-Source _websiteSource({String url = 'https://example.com/times'}) => Source(
+Source _websiteSource({
+  String url = 'https://example.com/times',
+  List<String> times = const [],
+}) => Source(
   id: 'website',
   name: 'Opening',
   type: SourceType.website,
   timeZone: 'Etc/UTC',
   websiteUrl: url,
   websiteKeyword: 'Opening',
+  websiteTimes: times,
 );
 
 class _FixtureAdapter implements HttpClientAdapter {

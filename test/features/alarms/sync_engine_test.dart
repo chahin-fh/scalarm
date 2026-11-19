@@ -52,6 +52,33 @@ void main() {
     expect(scheduler.cancelCalls, isEmpty);
   });
 
+  test('does not schedule an alarm that became due before the pass', () async {
+    final result = await engine.sync([
+      desired(at: clock.subtract(const Duration(minutes: 1))),
+    ]);
+
+    expect(result.added, 0);
+    expect(result.scheduledCount, 0);
+    expect(scheduler.scheduleCalls, 0);
+  });
+
+  test('runs the permission preflight once for the whole pass', () async {
+    final gated = _GatedScheduler();
+    final gatedEngine = SyncEngine(
+      scheduler: gated,
+      statusStore: statusStore,
+      clock: () => clock,
+    );
+
+    await gatedEngine.sync([
+      desired(),
+      desired(id: 'rule:second', eventId: 'second'),
+    ]);
+
+    expect(gated.preflightCalls, 1);
+    expect(gated.scheduleCalls, 2);
+  });
+
   test('cancels alarms for events removed from the source', () async {
     await engine.sync([desired(id: 'rule:removed'), desired()]);
 
@@ -136,6 +163,13 @@ class _FakeScheduler implements AlarmScheduler {
   @override
   Future<List<ScheduledAlarm>> listScheduled() async =>
       scheduled.values.toList();
+}
+
+class _GatedScheduler extends _FakeScheduler implements AlarmPermissionGate {
+  int preflightCalls = 0;
+
+  @override
+  Future<void> ensureCanSchedule() async => preflightCalls++;
 }
 
 class _FakeStatusStore implements SyncStatusStore {

@@ -48,10 +48,13 @@ class WebsiteTimeSource implements TimeSource {
     }
     final location = tz.getLocation(source.timeZone);
     final legacyKeyword = source.websiteKeyword?.trim();
-    final times = (await discoverTimes(url: url)).map((time) {
-      final parts = time.split(':');
-      return (hour: int.parse(parts[0]), minute: int.parse(parts[1]));
-    });
+    // Reuse the times discovered by the auto-scan/manual refresh. Re-fetching
+    // on every sync made an offline or flaky website block unrelated alarm
+    // updates and wasted network/battery.
+    final cachedTimes = source.websiteTimes;
+    final times = cachedTimes.isNotEmpty
+        ? cachedTimes.map(_parseTime)
+        : (await discoverTimes(url: url)).map(_parseTime);
     final firstLocalDay = tz.TZDateTime.from(startAtUtc, location);
     final lastLocalDay = tz.TZDateTime.from(
       endAtUtc.subtract(const Duration(microseconds: 1)),
@@ -107,6 +110,19 @@ class WebsiteTimeSource implements TimeSource {
     }
 
     return List.unmodifiable(events);
+  }
+
+  ({int hour, int minute}) _parseTime(String value) {
+    final match = RegExp(r'^(\d{2}):(\d{2})$').firstMatch(value.trim());
+    if (match == null) {
+      throw FormatException('Invalid stored website time "$value".');
+    }
+    final hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    if (hour > 23 || minute > 59) {
+      throw FormatException('Invalid stored website time "$value".');
+    }
+    return (hour: hour, minute: minute);
   }
 
   Future<List<String>> discoverTimes({required String url}) async {
